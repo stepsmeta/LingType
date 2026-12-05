@@ -24,7 +24,8 @@ let package = Package(
     ],
     targets: [
         .target(name: "LingTypeCore"),
-        .target(name: "LingTypeEngine", dependencies: ["LingTypeCore"]),
+        .target(name: "LingTypeEngine", dependencies: ["LingTypeCore"],
+                resources: [.copy("Dictionary")]),
         .target(name: "LingTypeAI", dependencies: [
             "LingTypeCore",
             .product(name: "MLXLLM", package: "mlx-swift-lm"),
@@ -48,7 +49,7 @@ let package = Package(
             .product(name: "Tokenizers", package: "swift-transformers"),
         ]),
         .executableTarget(name: "HotkeyTest", dependencies: ["LingTypeCore"]),
-        .testTarget(name: "LingTypeTests", dependencies: ["LingTypeCore", "LingTypeAI", "VoiceKit", "CaptureKit"]),
+        .testTarget(name: "LingTypeTests", dependencies: ["LingTypeCore", "LingTypeAI", "VoiceKit", "CaptureKit", "LingTypeEngine"]),
     ],
     swiftLanguageModes: [.v5]
 )

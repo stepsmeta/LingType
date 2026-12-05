@@ -10,6 +10,12 @@ final class InputController: IMKInputController {
     private var buffer = ""
     private var candidates: [Candidate] = []
     private var compositionID = 0
+    private var page = 0
+    private let pageSize = 9
+    private var pagedCandidates: [Candidate] {
+        Array(candidates.dropFirst(page * pageSize).prefix(pageSize))
+    }
+    private var maxPage: Int { max(0, (candidates.count - 1) / pageSize) }
     /// 输入流内 `=` 问 AI 模式（对标微信输入法，零全局快捷键成本）
     private var aiMode = false
     private var aiPrompt = ""
@@ -60,11 +66,16 @@ final class InputController: IMKInputController {
         default:
             break
         }
-        // 数字选词
+        // 数字选词（当前页）
         if buffer.isEmpty == false, let digit = Int(chars), (1...9).contains(digit),
-           digit <= candidates.count {
-            commit(candidates[digit - 1].text, client: client)
+           digit <= pagedCandidates.count {
+            commit(pagedCandidates[digit - 1].text, client: client)
             return true
+        }
+        // 翻页：, 下一页 / . 上一页
+        if !buffer.isEmpty {
+            if event.keyCode == 43 { page = min(page + 1, maxPage); showCandidates(client); return true }
+            if event.keyCode == 47 { page = max(0, page - 1); showCandidates(client); return true }
         }
         // 字母进入拼音缓冲
         if chars.count == 1, let c = chars.first, c.isASCII, c.isLetter {
@@ -100,6 +111,7 @@ final class InputController: IMKInputController {
 
     private func updateComposition(_ client: IMKTextInput) {
         compositionID += 1
+        page = 0
         candidates = engine?.candidates(forPinyin: buffer) ?? []
 
         let marked = NSAttributedString(string: buffer, attributes: [
@@ -131,7 +143,7 @@ final class InputController: IMKInputController {
         guard !candidates.isEmpty, let panel else { return }
         var cursorRect = NSRect.zero
         _ = client.attributes(forCharacterIndex: 0, lineHeightRectangle: &cursorRect)
-        panel.show(candidates: candidates.map(\.text), near: cursorRect)
+        panel.show(candidates: pagedCandidates.map(\.text), near: cursorRect)
     }
 
     private func commit(_ text: String, client: IMKTextInput) {
@@ -151,6 +163,7 @@ final class InputController: IMKInputController {
     private func reset() {
         buffer = ""
         candidates = []
+        page = 0
         panel?.hide()
     }
 
