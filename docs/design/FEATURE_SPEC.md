@@ -54,15 +54,15 @@
 | 功能 | 对标 | 状态 | 优先级 |
 |---|---|---|---|
 | 全局任意 App 听写 | 全部 | ✅ | P0 |
-| Push-to-talk 按住说话 | Aqua/Voibe | ⬜ | P0 |
+| Push-to-talk 按住说话 | Aqua/Voibe | ✅ | P0 |
 | Toggle 模式 | Superwhisper | ✅ | P0 |
 | 流式实时字幕 | 全部 | ✅ | P0 |
 | 光标处自动落字 | 全部 | ✅ | P0 |
 | 三级降级落字 | Jabber | 🔶 一级 | P1 |
-| **去口水词/AI 润色** | Wispr/Aqua | ⬜ | P0 |
-| **Mode 绑定 App 调语气** | Superwhisper | ⬜ | P1 |
-| 个人词库热词 | Superwhisper | ⬜ | P1 |
-| 中英混排排版 | Aqua | ⬜ | P1 |
+| **去口水词/AI 润色** | Wispr/Aqua | ✅ | P0 |
+| **Mode 绑定 App 调语气** | Superwhisper | ✅ | P1 |
+| 个人词库热词 | Superwhisper | ✅ | P1 |
+| 中英混排排版 | Aqua | ✅ | P1 |
 | 多语言/方言 | Qwen3-ASR | 🔶 系统引擎 | P1 |
 | 长录音转写/会议 | MacWhisper | ⬜ | P2 |
 | 语音/润色模型分离选择 | Superwhisper | ⬜ | P2 |

@@ -120,4 +120,21 @@ public actor LocalMLXEngine {
         let cleaned = out.trimmingCharacters(in: .whitespacesAndNewlines)
         return cleaned.isEmpty ? nil : cleaned
     }
+
+    /// 语音听写润色：去口水词、补标点、中英混排空格、专有名词大小写。
+    public func polishDictation(_ text: String, tone: String) async -> String? {
+        guard !text.isEmpty else { return nil }
+        let style = tone.isEmpty ? "通顺的书面" : tone
+        let prompt = """
+        你是语音听写后处理器。将下面的口述文本整理为\(style)文本：
+        1. 删除口水词（嗯、呃、啊、那个、就是说、然后就是、emmm 等）
+        2. 补全标点；中文与英文/数字之间加空格；专有名词保留正确大小写
+        3. 不改变原意，不增删信息，不解释
+        只输出整理后的文本：
+        \(text)
+        """
+        guard let out = await run(prompt: prompt, maxTokens: min(400, text.count * 2 + 30)) else { return nil }
+        let cleaned = out.trimmingCharacters(in: .whitespacesAndNewlines)
+        return cleaned.isEmpty ? nil : cleaned
+    }
 }

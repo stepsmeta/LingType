@@ -11,7 +11,8 @@ struct LingTypeHostApp: App {
         .menuBarExtraStyle(.window)
 
         Settings {
-            SettingsView(providers: appDelegate.coordinator.providers)
+            SettingsView(providers: appDelegate.coordinator.providers,
+                         voiceModes: appDelegate.coordinator.voiceModes)
         }
     }
 }

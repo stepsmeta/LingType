@@ -2,7 +2,7 @@ import AppKit
 import Carbon
 
 /// 全局快捷键中枢：Carbon RegisterEventHotKey（无需任何 TCC 权限）。
-/// 全局键预算 ≤5，集中注册便于冲突管理。
+/// 支持「按下即触发」与「按住/松开」两种模式（后者用于 Push-to-talk）。
 public final class HotkeyHub {
     public static let shared = HotkeyHub()
 
@@ -15,7 +15,6 @@ public final class HotkeyHub {
         }
     }
 
-    // 常用键码与修饰键
     public enum Key {
         public static let space: UInt32 = 49
         public static let v: UInt32 = 9
@@ -29,18 +28,33 @@ public final class HotkeyHub {
         public static let control = UInt32(controlKey)
     }
 
-    private var handlers: [UInt32: () -> Void] = [:]
+    private struct Handlers {
+        var down: () -> Void
+        var up: (() -> Void)?
+    }
+
+    private var handlers: [UInt32: Handlers] = [:]
     private var refs: [EventHotKeyRef] = []
     private var nextID: UInt32 = 1
     private var installed = false
 
     private init() {}
 
+    /// 按下即触发。
     public func register(_ combo: Combo, handler: @escaping () -> Void) {
+        register(combo, down: handler, up: nil)
+    }
+
+    /// 按住触发 down，松开触发 up（Push-to-talk）。
+    public func registerHold(_ combo: Combo, down: @escaping () -> Void, up: @escaping () -> Void) {
+        register(combo, down: down, up: up)
+    }
+
+    private func register(_ combo: Combo, down: @escaping () -> Void, up: (() -> Void)?) {
         installHandlerIfNeeded()
         let id = nextID
         nextID += 1
-        handlers[id] = handler
+        handlers[id] = Handlers(down: down, up: up)
         var ref: EventHotKeyRef?
         let hotKeyID = EventHotKeyID(signature: OSType(0x4C545950), id: id) // 'LTYP'
         let status = RegisterEventHotKey(combo.keyCode, combo.modifiers, hotKeyID,
@@ -58,17 +72,23 @@ public final class HotkeyHub {
     private func installHandlerIfNeeded() {
         guard !installed else { return }
         installed = true
-        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard),
-                                 eventKind: UInt32(kEventHotKeyPressed))
+        var spec = [
+            EventTypeSpec(eventClass: OSType(kEventClassKeyboard),
+                          eventKind: UInt32(kEventHotKeyPressed)),
+            EventTypeSpec(eventClass: OSType(kEventClassKeyboard),
+                          eventKind: UInt32(kEventHotKeyReleased)),
+        ]
         InstallEventHandler(GetApplicationEventTarget(), { _, event, _ -> OSStatus in
             var hkID = EventHotKeyID()
             GetEventParameter(event, EventParamName(kEventParamDirectObject),
                               EventParamType(typeEventHotKeyID), nil,
                               MemoryLayout<EventHotKeyID>.size, nil, &hkID)
+            let isPress = GetEventKind(event) == UInt32(kEventHotKeyPressed)
             DispatchQueue.main.async {
-                HotkeyHub.shared.handlers[hkID.id]?()
+                let h = HotkeyHub.shared.handlers[hkID.id]
+                if isPress { h?.down() } else { h?.up?() }
             }
             return noErr
-        }, 1, &spec, nil, nil)
+        }, spec.count, &spec, nil, nil)
     }
 }

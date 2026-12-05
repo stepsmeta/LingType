@@ -6,6 +6,7 @@ import LingTypeCore
 final class HostCoordinator: ObservableObject {
     let clipboard = ClipboardStore()
     let providers = ProviderStore()
+    let voiceModes = VoiceModeStore()
     let capture = CaptureController()
     lazy var clipboardPanel = ClipboardPanel(store: clipboard)
     lazy var chatPanel = ChatPanel(providers: providers)
@@ -17,7 +18,7 @@ final class HostCoordinator: ObservableObject {
         }
         if UserDefaults.standard.bool(forKey: "module.clipboard") { clipboard.start() }
         if #available(macOS 26.0, *) {
-            voiceController = VoiceController()
+            voiceController = VoiceController(modeStore: voiceModes)
         }
         registerHotkeys()
     }
@@ -40,11 +41,16 @@ final class HostCoordinator: ObservableObject {
         HotkeyHub.shared.register(.init(keyCode: HotkeyHub.Key.two, modifiers: HotkeyHub.Mod.cmd | HotkeyHub.Mod.shift)) { [weak self] in
             self?.capture.captureRegion()
         }
-        // ⌃⌥D → 语音听写（避开系统 ⌃⌥Space 输入法切换冲突）
+        // ⌃⌥D 按住说话（Push-to-talk），松开结束并润色落字（避开系统 ⌃⌥Space 冲突）
         if #available(macOS 26.0, *) {
-            HotkeyHub.shared.register(.init(keyCode: HotkeyHub.Key.d, modifiers: HotkeyHub.Mod.control | HotkeyHub.Mod.option)) { [weak self] in
-                (self?.voiceController as? VoiceController)?.toggle()
-            }
+            HotkeyHub.shared.registerHold(
+                .init(keyCode: HotkeyHub.Key.d, modifiers: HotkeyHub.Mod.control | HotkeyHub.Mod.option),
+                down: { [weak self] in
+                    (self?.voiceController as? VoiceController)?.beginPushToTalk()
+                },
+                up: { [weak self] in
+                    (self?.voiceController as? VoiceController)?.endPushToTalk()
+                })
         }
     }
 }

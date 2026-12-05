@@ -1,6 +1,7 @@
 import SwiftUI
 import LingTypeAI
 import LingTypeCore
+import VoiceKit
 
 /// 菜单栏主面板：模块开关 + 快捷入口 + 剪贴板速览。
 struct HostPanelView: View {
@@ -64,6 +65,7 @@ struct HostPanelView: View {
 
 struct SettingsView: View {
     @ObservedObject var providers: ProviderStore
+    @ObservedObject var voiceModes: VoiceModeStore
 
     var body: some View {
         TabView {
@@ -71,12 +73,59 @@ struct SettingsView: View {
                 .tabItem { Label("云端模型", systemImage: "cloud") }
             LocalModelSettingsView()
                 .tabItem { Label("本地模型", systemImage: "cpu") }
+            VoiceSettingsView(store: voiceModes)
+                .tabItem { Label("语音", systemImage: "waveform") }
             HotkeySettingsView()
                 .tabItem { Label("快捷键", systemImage: "keyboard") }
             AboutView()
                 .tabItem { Label("关于", systemImage: "info.circle") }
         }
-        .frame(width: 600, height: 460)
+        .frame(width: 640, height: 520)
+    }
+}
+
+struct VoiceSettingsView: View {
+    @ObservedObject var store: VoiceModeStore
+
+    var body: some View {
+        Form {
+            Section("听写方式") {
+                Text("按住 ⌃⌥D 说话，松开后自动润色并落字到光标处（Push-to-talk）。")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("听写模式（可绑定到 App）") {
+                ForEach($store.modes) { $mode in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            TextField("名称", text: $mode.name).frame(width: 120)
+                            TextField("语气提示（如：正式的书面）", text: $mode.tone)
+                            TextField("绑定 App Bundle ID（可选）", text: Binding(
+                                get: { $mode.wrappedValue.appBundleID ?? "" },
+                                set: { $mode.wrappedValue.appBundleID = $0.isEmpty ? nil : $0 }))
+                                .frame(width: 200)
+                            Button(role: .destructive) {
+                                store.modes.removeAll { $0.id == mode.id }
+                                store.save()
+                            } label: { Image(systemName: "trash") }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                Button("添加模式") {
+                    store.modes.append(VoiceMode(id: UUID().uuidString.prefix(8).description,
+                                                 name: "新模式", tone: ""))
+                    store.save()
+                }
+                Button("保存") { store.save() }
+            }
+            Section("个人热词（每行一个，提升专有名词识别）") {
+                TextEditor(text: $store.hotwordsText)
+                    .frame(height: 100)
+                    .font(.callout)
+                    .onChange(of: store.hotwordsText) { _ in store.save() }
+            }
+        }
+        .formStyle(.grouped)
     }
 }
 
@@ -149,7 +198,7 @@ struct HotkeySettingsView: View {
         Form {
             Section("全局快捷键") {
                 LabeledContent("⌥ Space", value: "AI Chat 浮窗")
-                LabeledContent("⌃⌥ D", value: "语音听写（再按一次结束）")
+                LabeledContent("⌃⌥ D", value: "按住说话，松开润色落字（Push-to-talk）")
                 LabeledContent("⌘⇧ V", value: "剪贴板历史")
                 LabeledContent("⌘⇧ 2", value: "区域截图 + OCR")
                 LabeledContent("输入中按 =", value: "就地问 AI（回车发送）")

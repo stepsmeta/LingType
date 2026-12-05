@@ -1,22 +1,33 @@
 import AppKit
 import SwiftUI
 import VoiceKit
+import LingTypeAI
 
-/// 语音听写编排：热键 toggle → 聆听浮条 → 定稿 → 光标处落字（三级降级第一级）。
+/// 语音听写编排：Push-to-talk → 流式识别 → 本地 LLM 润色（去口水词/混排）→ 光标处落字。
 @available(macOS 26.0, *)
 final class VoiceController {
     private let engine = DictationEngine()
     private let overlay = VoiceOverlay()
+    private let modeStore: VoiceModeStore
     private var targetPid: pid_t?
+    private var activeMode: VoiceMode?
 
-    init() {
+    init(modeStore: VoiceModeStore) {
+        self.modeStore = modeStore
         engine.onPartial = { [weak self] text in
             DispatchQueue.main.async { self?.overlay.update(text: text.isEmpty ? "聆听中…" : text) }
         }
         engine.onFinal = { [weak self] text in
-            DispatchQueue.main.async {
-                self?.overlay.hide()
-                self?.inject(text)
+            guard let self else { return }
+            let mode = self.activeMode
+            Task {
+                // 本地 LLM 润色：去口水词/补标点/专有名词大小写；失败回退原文
+                let polished = await LocalMLXEngine.shared.polishDictation(text, tone: mode?.tone ?? "")
+                let final = TextPolish.normalizeCJKSpacing(polished ?? text)
+                await MainActor.run {
+                    self.overlay.hide()
+                    self.inject(final)
+                }
             }
         }
         engine.onError = { [weak self] message in
@@ -29,18 +40,24 @@ final class VoiceController {
 
     var isRunning: Bool { engine.isRunning }
 
-    func toggle() {
-        if engine.isRunning {
-            Task { await engine.stop() }
-        } else {
-            // 按下热键瞬间抓取目标进程（转写期间用户可能切 App）
-            targetPid = NSWorkspace.shared.frontmostApplication?.processIdentifier
-            overlay.show()
-            Task { await engine.start() }
-        }
+    /// 按住说话开始
+    func beginPushToTalk() {
+        guard !engine.isRunning else { return }
+        let app = NSWorkspace.shared.frontmostApplication
+        targetPid = app?.processIdentifier
+        activeMode = modeStore.resolve(bundleID: app?.bundleIdentifier)
+        overlay.show(mode: activeMode?.name ?? "听写")
+        let hotwords = modeStore.hotwords
+        Task { await engine.start(contextualStrings: hotwords) }
+    }
+
+    /// 松开结束（触发定稿 → 润色 → 落字）
+    func endPushToTalk() {
+        Task { await engine.stop() }
     }
 
     private func inject(_ text: String) {
+        guard !text.isEmpty else { return }
         guard let pid = targetPid,
               let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated else {
             copyToClipboard(text)
@@ -75,20 +92,20 @@ final class VoiceOverlay {
     private let model = VoiceOverlayModel()
 
     init() {
-        panel = FloatingPanel(width: 420, height: 64, allowsKey: false)
+        panel = FloatingPanel(width: 460, height: 64, allowsKey: false)
         panel.contentView = NSHostingView(rootView: VoiceOverlayView(model: model))
         panel.level = .screenSaver
     }
 
-    func show() {
-        model.text = "聆听中…"
+    func show(mode: String) {
+        model.text = "🎙 聆听中…（\(mode)）"
         guard let screen = NSScreen.main else { return }
         let f = screen.visibleFrame
-        panel.setFrameOrigin(NSPoint(x: f.midX - 210, y: f.minY + 60))
+        panel.setFrameOrigin(NSPoint(x: f.midX - 230, y: f.minY + 60))
         panel.orderFront(nil)
     }
 
-    func update(text: String) { model.text = text }
+    func update(text: String) { model.text = "🎙 " + text }
     func hide() { panel.orderOut(nil) }
 }
 

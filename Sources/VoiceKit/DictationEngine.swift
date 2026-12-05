@@ -18,7 +18,8 @@ public final class DictationEngine {
 
     public init() {}
 
-    public func start(localeIdentifier: String = "zh-CN") async {
+    public func start(localeIdentifier: String = "zh-CN",
+                      contextualStrings: [String] = []) async {
         guard !isRunning else { return }
         do {
             // 麦克风权限
@@ -41,6 +42,12 @@ public final class DictationEngine {
             }
 
             let analyzer = SpeechAnalyzer(modules: [transcriber])
+            // 个人词库热词注入（专有名词识别率）
+            if !contextualStrings.isEmpty {
+                let context = AnalysisContext()
+                context.contextualStrings[.general] = contextualStrings
+                try await analyzer.setContext(context)
+            }
             self.analyzer = analyzer
             latestText = ""
 
