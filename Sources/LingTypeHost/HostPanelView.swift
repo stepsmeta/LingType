@@ -20,7 +20,7 @@ struct HostPanelView: View {
             }
 
             GroupBox("模块") {
-                Toggle("语音听写（⌃⌥Space）", isOn: $voiceEnabled)
+                Toggle("语音听写（⌃⌥D）", isOn: $voiceEnabled)
                 Toggle("截图 OCR（⌘⇧2）", isOn: $captureEnabled)
                 Toggle("剪贴板（⌘⇧V）", isOn: $clipboardEnabled)
                     .onChange(of: clipboardEnabled) { on in coordinator.setClipboardEnabled(on) }
@@ -149,7 +149,7 @@ struct HotkeySettingsView: View {
         Form {
             Section("全局快捷键") {
                 LabeledContent("⌥ Space", value: "AI Chat 浮窗")
-                LabeledContent("⌃⌥ Space", value: "语音听写（再按一次结束）")
+                LabeledContent("⌃⌥ D", value: "语音听写（再按一次结束）")
                 LabeledContent("⌘⇧ V", value: "剪贴板历史")
                 LabeledContent("⌘⇧ 2", value: "区域截图 + OCR")
                 LabeledContent("输入中按 =", value: "就地问 AI（回车发送）")

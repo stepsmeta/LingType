@@ -6,6 +6,7 @@ import CaptureKit
 final class CaptureController {
     private var selectionPanel: RegionSelectionPanel?
     private var quickAccess: QuickAccessPanel?
+    private var editor: AnnotationEditorWindow?
 
     func captureRegion() {
         // 屏幕录制权限
@@ -25,9 +26,9 @@ final class CaptureController {
         do {
             let image = try await Capture.captureRegion(rect)
             await MainActor.run {
-                let qa = QuickAccessPanel(image: image)
-                self.quickAccess = qa
-                qa.show()
+                let editor = AnnotationEditorWindow(image: image)
+                self.editor = editor
+                editor.show()
             }
         } catch {
             await MainActor.run {

@@ -40,9 +40,9 @@ final class HostCoordinator: ObservableObject {
         HotkeyHub.shared.register(.init(keyCode: HotkeyHub.Key.two, modifiers: HotkeyHub.Mod.cmd | HotkeyHub.Mod.shift)) { [weak self] in
             self?.capture.captureRegion()
         }
-        // ⌃⌥Space → 语音听写
+        // ⌃⌥D → 语音听写（避开系统 ⌃⌥Space 输入法切换冲突）
         if #available(macOS 26.0, *) {
-            HotkeyHub.shared.register(.init(keyCode: HotkeyHub.Key.space, modifiers: HotkeyHub.Mod.control | HotkeyHub.Mod.option)) { [weak self] in
+            HotkeyHub.shared.register(.init(keyCode: HotkeyHub.Key.d, modifiers: HotkeyHub.Mod.control | HotkeyHub.Mod.option)) { [weak self] in
                 (self?.voiceController as? VoiceController)?.toggle()
             }
         }

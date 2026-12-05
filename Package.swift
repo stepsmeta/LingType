@@ -14,6 +14,7 @@ let package = Package(
         .executable(name: "LingTypeIME", targets: ["LingTypeIME"]),
         .executable(name: "LingTypeHost", targets: ["LingTypeHost"]),
         .executable(name: "LingTypeBench", targets: ["LingTypeBench"]),
+        .executable(name: "HotkeyTest", targets: ["HotkeyTest"]),
     ],
     dependencies: [
         // 端侧推理（M0 spike）：Qwen3.5 原生 Swift 实现 + HuggingFace 下载/分词
@@ -46,7 +47,8 @@ let package = Package(
             .product(name: "HuggingFace", package: "swift-huggingface"),
             .product(name: "Tokenizers", package: "swift-transformers"),
         ]),
-        .testTarget(name: "LingTypeTests", dependencies: ["LingTypeCore", "LingTypeAI", "VoiceKit"]),
+        .executableTarget(name: "HotkeyTest", dependencies: ["LingTypeCore"]),
+        .testTarget(name: "LingTypeTests", dependencies: ["LingTypeCore", "LingTypeAI", "VoiceKit", "CaptureKit"]),
     ],
     swiftLanguageModes: [.v5]
 )
