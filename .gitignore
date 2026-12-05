@@ -1,0 +1,16 @@
+.build/
+build/
+build-bench/
+dist/
+vendor/
+.swiftpm/
+DerivedData/
+*.xcodeproj
+xcuserdata/
+Resources/*/Info.plist
+Resources/*/*.entitlements
+# 受限网络环境的 Package.resolved 含 file:// 本地镜像地址，勿提交；网络正常时再生成
+Package.resolved
+models/*.safetensors
+models/*.gguf
+.DS_Store

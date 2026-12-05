@@ -1,0 +1,61 @@
+#!/bin/bash
+# 构建 + 签名 + 本地安装：IME → ~/Library/Input Methods（免管理员），Host → /Applications。
+# 用法：./scripts/install.sh [Debug|Release]   （默认 Release）
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+CONFIG="${1:-Release}"
+DD="build"
+
+echo "==> xcodegen"
+xcodegen generate
+
+# MLX 的 Metal shader 由 xcodebuild 编译；第三方宏需 -skipMacroValidation。
+# 构建期跳过签名，产物清 xattr 后手动 ad-hoc 签名（本地开发；正式发布用 release.sh 走 Developer ID）。
+build_and_sign() {
+  local scheme="$1"
+  echo "==> build $scheme ($CONFIG)"
+  xcodebuild -project LingType.xcodeproj -scheme "$scheme" \
+    -configuration "$CONFIG" -derivedDataPath "$DD" \
+    -destination 'platform=macOS,arch=arm64' \
+    -skipMacroValidation CODE_SIGNING_ALLOWED=NO build | tail -2
+  local app="$DD/Build/Products/$CONFIG/$scheme.app"
+  xattr -cr "$app"
+  codesign --force --sign - --timestamp=none "$app"
+  echo "    signed: $app"
+}
+
+build_and_sign LingTypeIME
+build_and_sign LingTypeHost
+
+# 安装 IME
+DEST="$HOME/Library/Input Methods"
+mkdir -p "$DEST"
+echo "==> install IME -> $DEST"
+killall LingTypeIME 2>/dev/null || true
+rm -rf "$DEST/LingTypeIME.app"
+cp -R "$DD/Build/Products/$CONFIG/LingTypeIME.app" "$DEST/"
+IME_BIN="$DEST/LingTypeIME.app/Contents/MacOS/LingTypeIME"
+"$IME_BIN" --register-input-source
+"$IME_BIN" --enable-input-source
+"$IME_BIN" --list-input-sources || true
+
+# 安装 Host
+echo "==> install Host -> /Applications"
+killall LingTypeHost 2>/dev/null || true
+rm -rf "/Applications/LingType.app"
+cp -R "$DD/Build/Products/$CONFIG/LingTypeHost.app" "/Applications/LingType.app"
+
+# 分发包
+echo "==> package zip"
+mkdir -p dist
+rm -f dist/LingType-macOS.zip
+ditto -c -k --keepParent "/Applications/LingType.app" dist/LingType-Host.zip
+ditto -c -k --keepParent "$DEST/LingTypeIME.app" dist/LingType-IME.zip
+echo "    dist/LingType-Host.zip + dist/LingType-IME.zip"
+
+echo ""
+echo "完成。"
+echo "· 输入法：若系统设置看不到 LingType，注销重登后在 键盘→输入法 添加。"
+echo "· 宿主：open -a /Applications/LingType.app（菜单栏图标）。首次会请求麦克风/屏幕录制/辅助功能权限。"
+echo "· 卸载：killall LingTypeIME LingTypeHost; rm -rf \"$DEST/LingTypeIME.app\" /Applications/LingType.app"

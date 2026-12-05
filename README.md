@@ -1,0 +1,86 @@
+# LingType
+
+**中文创作者的本地 AI 输入台（macOS 专属 · Apple Silicon）。**
+
+打字、说话、截图、复制，四种输入汇入同一条 AI 加工流水线，**默认全部留在你的 Mac 上**。
+完全开源（GPL-3.0）、全部功能免费、无账号、无服务器、无遥测。
+
+> 五合一：智能输入法 × 语音听写 × 截图 OCR × 剪贴板管理 × BYOK Chat。
+> 本地模型 Qwen3.5-0.8B（MLX 纯 Swift 内嵌）；云端模型自带 Key（百炼 / MiniMax / DeepSeek / 任意 OpenAI 兼容端点 / Ollama）。
+
+## 功能（v0.1）
+
+| 模块 | 能力 | 快捷键 |
+|---|---|---|
+| **智能输入法** | 拼音候选（本地词库即时产出）+ Qwen3.5 语义重排（异步增强，永不阻塞打字）；输入中按 `=` 就地问 AI | `=` |
+| **语音听写** | 系统 SpeechAnalyzer 离线识别（macOS 26），流式字幕，定稿自动落字到光标处 | `⌃⌥ Space` |
+| **截图 + OCR** | 区域选择截图（ScreenCaptureKit）+ 设备端 OCR（Vision），产物浮条复制/OCR/保存 | `⌘⇧ 2` |
+| **剪贴板管理** | 历史监听（隐私类型自动跳过）、输入即搜、回车粘贴、删除/清空 | `⌘⇧ V` |
+| **AI Chat** | Spotlight 式浮窗，多厂商 BYOK，SSE 流式，Key 存 Keychain | `⌥ Space` |
+
+**架构铁律**：轻量沙盒 IME 前端 + menu bar 宿主重后端，命名 Mach XPC 通信；LLM/ASR/OCR/剪贴板全在宿主进程；IME 无模型、无网络、无 TCC 权限。宿主未启动时 IME 纯词库照常打字。
+
+## 安装
+
+### 普通用户
+从 [Releases](https://github.com/stepsmeta/LingType/releases) 下载，或自行构建（见下）。
+1. 运行 `LingType.app`（菜单栏出现图标），按提示授予麦克风/屏幕录制/辅助功能权限。
+2. 输入法装到 `~/Library/Input Methods/`。**若系统设置看不到 LingType，注销并重新登录**，然后在「键盘 → 输入法」添加（macOS TIS 限制，所有第三方输入法皆然）。
+
+### 从源码构建
+```bash
+git clone git@github.com:stepsmeta/LingType.git && cd LingType
+./scripts/install.sh Release    # 构建+签名+安装 IME 与 Host，并生成分发 zip
+```
+前置：Xcode 26+（含 Metal Toolchain：`xcodebuild -downloadComponent MetalToolchain`）。
+
+## 开发
+
+```bash
+swift build && swift test        # 代码与单测（不涉及 Metal 的 target）
+./scripts/bench.sh               # MLX 端侧跑分（必须 xcodebuild —— Metal shader 不支持 SwiftPM CLI）
+./scripts/release.sh             # Developer ID 签名 + 公证发布
+```
+
+**实测性能（M1 Pro 16GB）**：Qwen3.5-0.8B-4bit 加载 2.6s、稳态首 token **34–68ms**、149–237 tok/s、权重内存 **424MB**。详见 [docs/research/04-m0-benchmark.md](docs/research/04-m0-benchmark.md)。
+
+> **国内网络提示**：GitHub git 协议不可达时，运行 `./scripts/local-mirrors.sh` 把 SPM 依赖经 codeload tarball 做成本地镜像（仅本项目生效）；模型下载自动走 `HF_ENDPOINT=https://hf-mirror.com`。
+
+## 文档
+
+| 文档 | 内容 |
+|---|---|
+| [PRD](docs/design/PRD.md) | 产品定位、功能矩阵、交互规范、开源成本模型 |
+| [架构](docs/architecture/ARCHITECTURE.md) | 双进程架构、XPC 协议、模块划分、风险登记册 |
+| [路线图](docs/architecture/ROADMAP.md) | M0 验证 → M4 完整套件 |
+| [调研 01](docs/research/01-models-and-inference.md) | Qwen 模型选型 / MLX 推理 / ASR / 微调 |
+| [调研 02](docs/research/02-macos-system-tech.md) | IMK / SCK / 剪贴板 / 权限 / 分发 |
+| [调研 03](docs/research/03-competitors-and-design.md) | 竞品矩阵 / 交互借鉴 / 差异化 |
+| [跑分 04](docs/research/04-m0-benchmark.md) | M0 实机性能数据 + 环境坑记录 |
+
+## 代码结构
+
+```
+Sources/
+  LingTypeCore/    共享模型 · XPC 协议 · 剪贴板隐私 UTI · 快捷键中枢 · Keychain
+  LingTypeEngine/  L0 传统输入引擎（演示词库；M1 接 librime）
+  LingTypeAI/      本地 MLX 引擎 + OpenAI 兼容云客户端（SSE）+ Provider 预设
+  ClipboardKit/    剪贴板监听/隐私过滤/安全粘贴事务
+  CaptureKit/      ScreenCaptureKit 截图 + Vision 设备端 OCR
+  VoiceKit/        SpeechAnalyzer 听写 + CGEvent 分块落字
+  LingTypeIME/     IMK 输入法前端 + Glass 候选窗 + XPC 客户端 + `=` AI 模式
+  LingTypeHost/    menu bar 宿主 + 各模块面板 + Chat/截图/语音编排 + XPC 服务
+  LingTypeBench/   端侧推理跑分工具
+```
+
+## 路线图
+
+- **M1**：librime 真实词库接入、个人词库编辑器、per-app 兼容表、微调 v1
+- **M2**：语音润色（去口水词/中英混排）、Mode 绑定 App、候选栏内联剪贴板
+- **M3**：剪贴板 Pinboards、Chat 上下文引用、选中即问 Review→Apply
+- **M4**：标注画布、贴图 Pin、滚动截图、边写边译
+
+## 许可证
+
+[GPL-3.0](LICENSE)。依赖兼容：librime BSD-3、MLX MIT、Qwen 权重 Apache-2.0。
+欢迎贡献，尤其是 per-app 兼容性反馈（见 [CONTRIBUTING](CONTRIBUTING.md)）。

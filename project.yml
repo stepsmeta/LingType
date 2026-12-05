@@ -1,0 +1,119 @@
+# xcodegen 配置：SPM 管代码与单测，这里生成可安装的 .app bundle。
+# app target 直接编译 Sources（SPM executable product 无法链进 bundle），只链接库 product。
+# 用法：xcodegen generate && ./scripts/install.sh
+# entitlements 单一来源，构建与重签共用，防漂移剥沙盒（vChewing 教训，调研 02 §5.2）。
+name: LingType
+options:
+  bundleIdPrefix: com.lingtype
+  deploymentTarget:
+    macOS: "14.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+packages:
+  LingType:
+    path: .
+targets:
+  LingTypeHost:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/LingTypeHost
+    dependencies:
+      - package: LingType
+        product: LingTypeCore
+      - package: LingType
+        product: LingTypeAI
+      - package: LingType
+        product: ClipboardKit
+      - package: LingType
+        product: CaptureKit
+      - package: LingType
+        product: VoiceKit
+    info:
+      path: Resources/Host/Info.plist
+      properties:
+        CFBundleDisplayName: LingType
+        NSPrincipalClass: NSApplication
+        LSUIElement: true
+        NSMicrophoneUsageDescription: "语音听写需要访问麦克风，音频只在本机处理。"
+        NSSpeechRecognitionUsageDescription: "语音听写使用系统离线语音识别，内容只在本机处理。"
+        NSScreenCaptureUsageDescription: "截图与 OCR 需要屏幕录制权限，内容只在本机处理。"
+    entitlements:
+      path: Resources/Host/LingTypeHost.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.device.audio-input: true
+        com.apple.security.files.user-selected.read-write: true
+        com.apple.security.application-groups: [group.com.lingtype.shared]
+        com.apple.security.temporary-exception.mach-register.global-name:
+          - com.lingtype.host.Services
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lingtype.host
+        ENABLE_HARDENED_RUNTIME: true
+        GENERATE_INFOPLIST_FILE: false
+
+  LingTypeIME:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/LingTypeIME
+    dependencies:
+      - package: LingType
+        product: LingTypeCore
+      - package: LingType
+        product: LingTypeEngine
+    info:
+      path: Resources/IME/Info.plist
+      properties:
+        CFBundleDisplayName: LingType
+        NSPrincipalClass: NSApplication
+        LSUIElement: true
+        TISInputSourceID: com.lingtype.inputmethod.LingType
+        InputMethodConnectionName: LingType_Connection
+        InputMethodServerControllerClass: LingTypeIME.InputController
+        InputMethodServerDelegateClass: LingTypeIME.InputController
+        TICapsLockLanguageSwitchCapable: true
+        # 模式 ID 必须是父 ID + 后缀（Fire 翻车实录，调研 02 §1.2）
+        ComponentInputModeDict:
+          tsInputModeListKey:
+            com.lingtype.inputmethod.LingType.Hans:
+              TISInputSourceID: com.lingtype.inputmethod.LingType.Hans
+              TISIntendedLanguage: zh-Hans
+              tsInputModeScriptKey: smUnicodeScript
+              tsInputModePrimaryInScriptKey: true
+              tsInputModeDefaultStateKey: true
+              tsInputModeIsVisibleKey: true
+              tsInputModeCharacterRepertoireKey: [Hans, Hant]
+          tsVisibleInputModeOrderedArrayKey:
+            - com.lingtype.inputmethod.LingType.Hans
+    entitlements:
+      path: Resources/IME/LingTypeIME.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.application-groups: [group.com.lingtype.shared]
+        com.apple.security.temporary-exception.mach-register.global-name:
+          - LingType_Connection
+        com.apple.security.temporary-exception.mach-lookup.global-name:
+          - com.lingtype.host.Services
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lingtype.inputmethod.LingType
+        ENABLE_HARDENED_RUNTIME: true
+        GENERATE_INFOPLIST_FILE: false
+schemes:
+  LingTypeHost:
+    build:
+      targets:
+        LingTypeHost: all
+  LingTypeIME:
+    build:
+      targets:
+        LingTypeIME: all

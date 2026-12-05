@@ -1,0 +1,44 @@
+name: App Compatibility
+description: 报告某个 App 里的输入法/听写兼容性问题
+title: "[Compat] "
+labels: ["compatibility"]
+body:
+  - type: input
+    id: app
+    attributes:
+      label: App 名称与版本
+      placeholder: "例：iTerm2 3.5.0 / VS Code 1.9x / JetBrains IDEA 2026.1"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS 版本与芯片
+      placeholder: "例：macOS 26.2, M2 Pro"
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: 受影响模块
+      options:
+        - 键盘输入（候选/标记文本）
+        - 语音听写落字
+        - 剪贴板粘贴
+        - 截图
+        - Chat 浮窗
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: 实际表现
+      description: 发生了什么？候选窗消失/重复输入/落字截断/焦点异常……
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+    validations:
+      required: true
