@@ -24,13 +24,19 @@ final class CaptureController {
 
     private func performCapture(rect: CGRect) async {
         do {
-            let image = try await Capture.captureRegion(rect)
+            let (full, frame) = try await Capture.captureScreen(
+                containing: CGPoint(x: rect.midX, y: rect.midY))
+            guard let image = Capture.crop(full, frame: frame, to: rect)
+                ?? full.cropping(to: CGRect(x: 0, y: 0, width: full.width, height: full.height))
+            else { throw CaptureError.noDisplay }
+            NSLog("LingType capture rect=\(rect) full=\(full.width)x\(full.height) cropped=\(image.width)x\(image.height)")
             await MainActor.run {
                 let editor = AnnotationEditorWindow(image: image)
                 self.editor = editor
                 editor.show()
             }
         } catch {
+            NSLog("LingType capture error: \(error)")
             await MainActor.run {
                 let n = NSUserNotification()
                 n.title = "截图失败"

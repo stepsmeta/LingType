@@ -8,11 +8,14 @@ final class ChatPanel {
     private let panel: FloatingPanel
     let model: ChatModel
     private var isVisible = false
+    private var escMonitor: Any?
 
     init(providers: ProviderStore) {
         model = ChatModel(providers: providers)
         panel = FloatingPanel(width: 600, height: 520, allowsKey: true)
-        panel.contentView = NSHostingView(rootView: ChatView(model: model))
+        panel.contentView = NSHostingView(rootView: ChatView(model: model, onClose: { [weak self] in
+            self?.hide()
+        }))
     }
 
     func toggle() { isVisible ? hide() : show() }
@@ -24,9 +27,21 @@ final class ChatPanel {
             model.attachContext(selection, label: "选中文字")
         }
         panel.present()
+        // Esc 关闭（不受输入框焦点影响）
+        escMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            if event.keyCode == 53 { self?.hide(); return nil }
+            return event
+        }
     }
 
-    func hide() { isVisible = false; panel.orderOut(nil) }
+    func hide() {
+        isVisible = false
+        panel.orderOut(nil)
+        if let monitor = escMonitor {
+            NSEvent.removeMonitor(monitor)
+            escMonitor = nil
+        }
+    }
 }
 
 // MARK: - 历史
@@ -175,6 +190,7 @@ final class ChatModel: ObservableObject {
 
 struct ChatView: View {
     @ObservedObject var model: ChatModel
+    let onClose: () -> Void
     @State private var showHistory = false
 
     var body: some View {
@@ -187,6 +203,12 @@ struct ChatView: View {
             inputBar
         }
         .background(.regularMaterial)
+        .onExitCommand { onClose() }
+        .overlay(
+            Button("") { onClose() }
+                .keyboardShortcut(.cancelAction)
+                .opacity(0).frame(width: 0, height: 0)
+        )
     }
 
     private var header: some View {
@@ -215,6 +237,12 @@ struct ChatView: View {
             }
             .menuStyle(.borderlessButton)
             .frame(width: 30)
+            Button { onClose() } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help("关闭（esc）")
         }
         .padding(12)
     }
