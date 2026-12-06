@@ -20,8 +20,14 @@ build_and_sign() {
     -destination 'platform=macOS,arch=arm64' \
     -skipMacroValidation CODE_SIGNING_ALLOWED=NO build | tail -2
   local app="$DD/Build/Products/$CONFIG/$scheme.app"
-  xattr -cr "$app"
-  codesign --force --sign - --timestamp=none "$app"
+  # com.apple.provenance 偶发导致 codesign 拒绝 detritus；清理+签名重试
+  local ok=0
+  for attempt in 1 2 3; do
+    xattr -cr "$app"
+    if codesign --force --sign - --timestamp=none "$app" 2>/dev/null; then ok=1; break; fi
+    sleep 1
+  done
+  [ "$ok" = 1 ] || { echo "✗ codesign failed: $app"; exit 1; }
   echo "    signed: $app"
 }
 

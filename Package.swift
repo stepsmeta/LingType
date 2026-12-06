@@ -49,7 +49,7 @@ let package = Package(
             .product(name: "Tokenizers", package: "swift-transformers"),
         ]),
         .executableTarget(name: "HotkeyTest", dependencies: ["LingTypeCore"]),
-        .testTarget(name: "LingTypeTests", dependencies: ["LingTypeCore", "LingTypeAI", "VoiceKit", "CaptureKit", "LingTypeEngine"]),
+        .testTarget(name: "LingTypeTests", dependencies: ["LingTypeCore", "LingTypeAI", "VoiceKit", "CaptureKit", "LingTypeEngine", "ClipboardKit"]),
     ],
     swiftLanguageModes: [.v5]
 )

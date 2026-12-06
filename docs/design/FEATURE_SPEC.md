@@ -118,18 +118,18 @@
 |---|---|---|---|
 | 历史监听（changeCount） | Maccy | ✅ | P0 |
 | 隐私类型跳过 | Maccy | ✅ | P0 |
-| 文本/图片/文件全类型 | Paste | 🔶 文本 | P0 |
+| 文本/图片/文件全类型 | Paste | ✅ | P0 |
 | 输入即搜 | Raycast | ✅ | P0 |
 | 回车粘贴 | Raycast | ✅ | P0 |
 | 安全粘贴事务 | Maccy | ✅ | P0 |
 | 删除/清空 | Maccy | ✅ | P0 |
-| 富预览（右栏） | Paste/Raycast | ⬜ | P1 |
-| Pin 收藏 | Paste | ⬜ | P1 |
+| 富预览（右栏） | Paste/Raycast | ✅ | P1 |
+| Pin 收藏 | Paste | ✅ | P1 |
 | Pinboards 分组看板 | Paste | ⬜ | P2 |
 | 按来源 App/时间筛选 | Paste | ⬜ | P1 |
-| 类型过滤（⌘P） | Raycast | ⬜ | P1 |
-| 图片缩略图 | Paste | ⬜ | P1 |
-| 持久化（SQLite+FTS） | Maccy | ⬜ | P0 |
+| 类型过滤（⌘P） | Raycast | ✅ | P1 |
+| 图片缩略图 | Paste | ✅ 预览 | P1 |
+| 持久化（JSON+图片文件；SQLite 待扩展） | Maccy | ✅ | P0 |
 | 预测式排序 | Paste | ⬜ | P2 |
 | iCloud 同步 | Paste | ⬜ | P2 |
 | MCP 暴露给外部 AI | Paste | ⬜ | P2 |
