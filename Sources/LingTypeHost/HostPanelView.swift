@@ -12,52 +12,140 @@ struct HostPanelView: View {
     @AppStorage("module.chat") private var chatEnabled = true
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("LingType").font(.headline)
-                Spacer()
-                Label("本地模式", systemImage: "lock.shield")
-                    .font(.caption).foregroundStyle(.green)
-            }
+        VStack(alignment: .leading, spacing: 16) {
+            header
+            moduleSection
+            quickActions
+            if clipboardEnabled { recentSection }
+            Divider()
+            footer
+        }
+        .padding(16)
+        .frame(width: 330)
+    }
 
-            GroupBox("模块") {
-                Toggle("语音听写（⌃⌥D）", isOn: $voiceEnabled)
-                Toggle("截图 OCR（⌃⌥S）", isOn: $captureEnabled)
-                Toggle("剪贴板（⌃⌥V）", isOn: $clipboardEnabled)
-                    .onChange(of: clipboardEnabled) { on in coordinator.setClipboardEnabled(on) }
-                Toggle("AI Chat（⌃⌥C）", isOn: $chatEnabled)
-            }
-            .toggleStyle(.switch)
-
-            HStack(spacing: 8) {
-                Button("Chat") { coordinator.chatPanel.show() }
-                Button("剪贴板") { coordinator.clipboardPanel.show() }
-                Button("截图") { coordinator.capture.captureRegion() }
+    private var header: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "keyboard")
+                .font(.title3)
+                .foregroundStyle(Color.accentColor)
+            Text("LingType")
+                .font(.headline)
+            Spacer()
+            HStack(spacing: 4) {
+                Image(systemName: "lock.shield")
+                Text("本地")
             }
             .font(.caption)
+            .foregroundStyle(.green)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(.quaternary.opacity(0.5), in: Capsule())
+        }
+    }
 
-            if clipboardEnabled {
-                GroupBox("最近复制") {
-                    if coordinator.clipboard.entries.isEmpty {
-                        Text("暂无历史").foregroundStyle(.secondary).font(.caption)
-                    } else {
-                        ForEach(coordinator.clipboard.entries.prefix(4)) { entry in
-                            Text(entry.text).lineLimit(1).font(.callout)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+    private var moduleSection: some View {
+        VStack(spacing: 0) {
+            moduleRow("waveform", "语音听写", .voice, isOn: $voiceEnabled)
+            insetDivider
+            moduleRow("camera.viewfinder", "截图 OCR", .capture, isOn: $captureEnabled)
+            insetDivider
+            moduleRow("doc.on.clipboard", "剪贴板", .clipboard, isOn: $clipboardEnabled)
+                .onChange(of: clipboardEnabled) { on in coordinator.setClipboardEnabled(on) }
+            insetDivider
+            moduleRow("bubble.left.and.bubble.right", "AI Chat", .chat, isOn: $chatEnabled)
+        }
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func moduleRow(_ symbol: String, _ title: String, _ action: HotkeyAction,
+                           isOn: Binding<Bool>) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .frame(width: 18)
+            Text(title).font(.callout)
+            Spacer()
+            Text(coordinator.hotkeys.binding(action).display)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Toggle("", isOn: isOn)
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .labelsHidden()
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+    }
+
+    private var insetDivider: some View {
+        Divider().padding(.leading, 38)
+    }
+
+    private var quickActions: some View {
+        HStack(spacing: 8) {
+            Button { coordinator.chatPanel.show() } label: {
+                Label("Chat", systemImage: "bubble.left.and.bubble.right")
+                    .frame(maxWidth: .infinity)
+            }
+            Button { coordinator.clipboardPanel.show() } label: {
+                Label("剪贴板", systemImage: "doc.on.clipboard")
+                    .frame(maxWidth: .infinity)
+            }
+            Button { coordinator.capture.captureRegion() } label: {
+                Label("截图", systemImage: "camera.viewfinder")
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .buttonStyle(.bordered)
+        .font(.callout)
+        .labelStyle(.titleAndIcon)
+    }
+
+    private var recentSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("最近复制")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+            VStack(spacing: 0) {
+                if coordinator.clipboard.entries.isEmpty {
+                    Text("暂无历史")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                } else {
+                    ForEach(Array(coordinator.clipboard.entries.prefix(4).enumerated()), id: \.element.id) { index, entry in
+                        if index > 0 { Divider().padding(.leading, 12) }
+                        HStack(spacing: 8) {
+                            Text(entry.displayText)
+                                .lineLimit(1)
+                                .font(.callout)
+                            Spacer(minLength: 8)
+                            Text(entry.date, style: .relative)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
                     }
                 }
             }
-
-            HStack {
-                SettingsLink { Text("设置…") }
-                Spacer()
-                Button("退出") { NSApp.terminate(nil) }
-            }
-            .font(.caption)
+            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
         }
-        .padding(14)
-        .frame(width: 330)
+    }
+
+    private var footer: some View {
+        HStack {
+            SettingsLink { Text("设置…") }
+                .buttonStyle(.borderless)
+            Spacer()
+            Button("退出") { NSApp.terminate(nil) }
+                .buttonStyle(.borderless)
+        }
+        .font(.caption)
     }
 }
 

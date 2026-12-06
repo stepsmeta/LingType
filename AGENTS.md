@@ -60,7 +60,7 @@ ls "$HOME/Library/Input Methods/LingTypeIME.app" /Applications/LingType.app
 
 - 菜单栏应出现 LingType 图标（键位 + 灵犀电流）。
 - 手动验收：切换输入法后打 `nihao` 出候选；`⌃⌥S` 截图；`⌃⌥V` 剪贴板；`⌃⌥C` Chat；
-  按住 `⌃⌥D` 语音听写。
+  选中文字按 `⌃⌥A` 就地 AI 处理；按住 `⌃⌥D` 语音听写。
 
 ## 权限（Agent 无法代授，必须由用户在 GUI 中点击）
 

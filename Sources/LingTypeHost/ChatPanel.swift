@@ -20,6 +20,14 @@ final class ChatPanel {
 
     func toggle() { isVisible ? hide() : show() }
 
+    /// 「AI 处理选中文字」热键入口（对标 Writing Tools / PopClip / Raycast 的选中+唤起模式）。
+    func showWithSelection() {
+        if let selection = SelectedText.current() {
+            model.attachContext(selection, label: "选中文字")
+        }
+        show()
+    }
+
     func show() {
         isVisible = true
         // 自动附带前台 App 选中的文字（选中即问）
@@ -200,6 +208,7 @@ struct ChatView: View {
             messagesView
             Divider()
             contextBar
+            quickActions
             inputBar
         }
         .background(.regularMaterial)
@@ -212,7 +221,9 @@ struct ChatView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
+            Image(systemName: "sparkles")
+                .foregroundStyle(.tint)
             Text("LingType Chat").font(.headline)
             Spacer()
             Picker("", selection: Binding(
@@ -223,7 +234,7 @@ struct ChatView: View {
                 }
             }
             .labelsHidden()
-            .frame(width: 170)
+            .frame(width: 160)
             Menu {
                 Button("新会话") { model.newSession() }
                 Divider()
@@ -236,7 +247,8 @@ struct ChatView: View {
                 Image(systemName: "clock.arrow.circlepath")
             }
             .menuStyle(.borderlessButton)
-            .frame(width: 30)
+            .frame(width: 28)
+            .help("会话历史")
             Button { onClose() } label: {
                 Image(systemName: "xmark.circle.fill")
                     .foregroundStyle(.secondary)
@@ -244,7 +256,9 @@ struct ChatView: View {
             .buttonStyle(.plain)
             .help("关闭（esc）")
         }
-        .padding(12)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.bar)
     }
 
     private var messagesView: some View {
@@ -252,10 +266,16 @@ struct ChatView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     if model.messages.isEmpty && model.streamingText.isEmpty {
-                        Text(model.isLocal ? "本地 Qwen3.5 就绪（完全离线）。选中任意文字后按 ⌃⌥C 即可就地问。" : "选中任意文字后按 ⌃⌥C 即可就地问。")
-                            .font(.callout).foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .center)
-                            .padding(.top, 40)
+                        VStack(spacing: 8) {
+                            Image(systemName: "sparkles")
+                                .font(.title2).foregroundStyle(.tertiary)
+                            Text(model.isLocal ? "本地 Qwen3.5 就绪（完全离线）" : "云端模型就绪")
+                                .font(.callout).foregroundStyle(.secondary)
+                            Text("选中任意文字后按 ⌃⌥A 就地处理，或 ⌃⌥C 打开对话")
+                                .font(.caption).foregroundStyle(.tertiary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.top, 48)
                     }
                     ForEach(Array(model.messages.enumerated()), id: \.offset) { _, msg in
                         bubble(msg)
@@ -282,7 +302,7 @@ struct ChatView: View {
 
     private func bubble(_ msg: ChatMessage) -> some View {
         HStack {
-            if msg.role == .user { Spacer(minLength: 40) }
+            if msg.role == .user { Spacer(minLength: 48) }
             Group {
                 if msg.role == .assistant {
                     MarkdownText(text: msg.content)
@@ -292,10 +312,12 @@ struct ChatView: View {
             }
             .font(.callout)
             .textSelection(.enabled)
-            .padding(10)
-            .background(msg.role == .user ? Color.accentColor.opacity(0.2) : Color.gray.opacity(0.12),
-                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            if msg.role != .user { Spacer(minLength: 40) }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(msg.role == .user ? AnyShapeStyle(Color.accentColor.opacity(0.18))
+                                          : AnyShapeStyle(.quaternary.opacity(0.5)),
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            if msg.role != .user { Spacer(minLength: 48) }
         }
     }
 
@@ -304,40 +326,86 @@ struct ChatView: View {
         if let context = model.pendingContext {
             HStack(spacing: 6) {
                 Image(systemName: "paperclip").font(.caption)
-                Text("已附带\(model.contextLabel)：\(context.prefix(40))…")
+                Text("\(model.contextLabel)：\(context.prefix(40))…")
                     .font(.caption).lineLimit(1)
                 Spacer()
                 Button { model.removeContext() } label: { Image(systemName: "xmark.circle.fill") }
                     .buttonStyle(.plain).font(.caption)
+                    .help("移除上下文")
             }
-            .padding(.horizontal, 12).padding(.top, 8)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
+            .padding(.horizontal, 12)
+            .padding(.top, 8)
         }
     }
+
+    /// 选中文字后的快捷动作（对标 Writing Tools / PopClip 的就地处理）。
+    @ViewBuilder
+    private var quickActions: some View {
+        if model.pendingContext != nil {
+            HStack(spacing: 6) {
+                ForEach(Self.actions, id: \.0) { name, prompt in
+                    Button(name) {
+                        model.input = prompt
+                        model.send()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(model.isStreaming)
+                }
+                Spacer()
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 6)
+        }
+    }
+
+    private static let actions: [(String, String)] = [
+        ("润色", "润色以下文字：删除口语词、补全标点、中文与英文/数字之间加空格，保持原意，只输出结果。"),
+        ("改写", "用更清晰流畅的书面语改写以下文字，保持原意，只输出结果。"),
+        ("翻译", "把以下文字翻译为英文（若原文为英文则译为中文），只输出译文。"),
+        ("解释", "简要解释以下文字的含义。"),
+        ("总结", "用一句话总结以下文字。"),
+    ]
 
     private var inputBar: some View {
         HStack(spacing: 8) {
             Button {
                 if let s = SelectedText.current() { model.attachContext(s, label: "选中文字") }
-            } label: { Image(systemName: "text.cursor").help("引用选中文字") }
-                .buttonStyle(.plain)
+            } label: { Image(systemName: "text.cursor") }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.secondary)
+                .help("引用选中文字")
             Button {
                 if let s = NSPasteboard.general.string(forType: .string), !s.isEmpty {
                     model.attachContext(s, label: "剪贴板")
                 }
-            } label: { Image(systemName: "doc.on.clipboard").help("引用剪贴板") }
-                .buttonStyle(.plain)
+            } label: { Image(systemName: "doc.on.clipboard") }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.secondary)
+                .help("引用剪贴板")
             TextField("问点什么…（↵ 发送）", text: $model.input, axis: .vertical)
                 .textFieldStyle(.plain)
+                .font(.callout)
                 .lineLimit(1...4)
                 .onSubmit { model.send() }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
             Button { model.send() } label: {
                 Image(systemName: model.isStreaming ? "ellipsis.circle" : "arrow.up.circle.fill")
                     .font(.title2)
             }
             .buttonStyle(.plain)
+            .foregroundStyle(.tint)
             .disabled(model.isStreaming)
+            .help("发送")
         }
-        .padding(12)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(.bar)
     }
 }
 

@@ -16,6 +16,13 @@ final class TextPolishTests: XCTestCase {
         XCTAssertEqual(TextPolish.normalizeCJKSpacing("你好，world。"), "你好，world。")
     }
 
+    func testStripFillers() {
+        XCTAssertEqual(TextPolish.stripFillers("嗯我觉得呃这个方案可以"), "我觉得这个方案可以")
+        XCTAssertEqual(TextPolish.stripFillers("就是说然后就是我们要上线"), "我们要上线")
+        XCTAssertEqual(TextPolish.stripFillers("emmm 好吧 um 继续"), "好吧 继续")
+        XCTAssertEqual(TextPolish.stripFillers("那个，开始吧"), "开始吧")
+    }
+
     func testVoiceModeDefaults() {
         let modes = VoiceMode.defaults
         XCTAssertFalse(modes.isEmpty)

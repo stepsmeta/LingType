@@ -49,6 +49,11 @@ final class HostCoordinator: ObservableObject {
                 failed.append(HotkeyAction.capture.title)
             }
         }
+        if b(.ai).enabled {
+            if !HotkeyHub.shared.register(b(.ai).combo, handler: { [weak self] in self?.chatPanel.showWithSelection() }) {
+                failed.append(HotkeyAction.ai.title)
+            }
+        }
         if b(.voice).enabled, #available(macOS 26.0, *) {
             let ok = HotkeyHub.shared.registerHold(
                 b(.voice).combo,

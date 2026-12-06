@@ -6,7 +6,7 @@ import LingTypeCore
 /// 可自定义的全局快捷键：每个动作可改键、可单独关闭，持久化到 UserDefaults。
 /// 全局热键会抢占其它 App 的同组合按键，因此必须允许用户改开 / 关闭以消除冲突。
 enum HotkeyAction: String, CaseIterable, Identifiable {
-    case capture, clipboard, chat, voice
+    case capture, clipboard, chat, voice, ai
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -14,6 +14,7 @@ enum HotkeyAction: String, CaseIterable, Identifiable {
         case .clipboard: return "剪贴板历史"
         case .chat: return "AI Chat"
         case .voice: return "语音听写（按住）"
+        case .ai: return "AI 处理选中文字"
         }
     }
     var defaultBinding: HotkeyBinding {
@@ -23,6 +24,7 @@ enum HotkeyAction: String, CaseIterable, Identifiable {
         case .clipboard: return .init(keyCode: HotkeyHub.Key.v, modifiers: co, enabled: true)
         case .chat: return .init(keyCode: HotkeyHub.Key.c, modifiers: co, enabled: true)
         case .voice: return .init(keyCode: HotkeyHub.Key.d, modifiers: co, enabled: true)
+        case .ai: return .init(keyCode: 0, modifiers: co, enabled: true)   // ⌃⌥A
         }
     }
 }

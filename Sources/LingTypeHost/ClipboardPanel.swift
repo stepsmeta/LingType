@@ -64,21 +64,7 @@ struct ClipboardPanelView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("搜索剪贴板…", text: $query).textFieldStyle(.plain)
-                Picker("", selection: $filter) {
-                    Text("全部").tag(ClipboardKind?.none)
-                    ForEach(ClipboardKind.allCases, id: \.self) { k in
-                        Text(k.label).tag(ClipboardKind?.some(k))
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 260)
-                .keyboardShortcut("p", modifiers: .command)
-            }
-            .padding(10)
+            toolbar
             Divider()
             HStack(spacing: 0) {
                 listPane
@@ -86,13 +72,7 @@ struct ClipboardPanelView: View {
                 previewPane
             }
             Divider()
-            HStack {
-                Text("↵ 粘贴 · ⌘⇧P Pin · ⌘⌫ 删除 · esc 关闭")
-                    .font(.caption2).foregroundStyle(.secondary)
-                Spacer()
-                Button("清空") { store.clear() }.font(.caption)
-            }
-            .padding(8)
+            bottomBar
         }
         .background(.regularMaterial)
         .onChange(of: filtered.map(\.id)) { ids in
@@ -101,13 +81,66 @@ struct ClipboardPanelView: View {
         .background(shortcuts)
     }
 
+    private var toolbar: some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                TextField("搜索剪贴板…", text: $query)
+                    .textFieldStyle(.plain)
+                    .font(.callout)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
+
+            Picker("", selection: $filter) {
+                Text("全部").tag(ClipboardKind?.none)
+                ForEach(ClipboardKind.allCases, id: \.self) { k in
+                    Text(k.label).tag(ClipboardKind?.some(k))
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 260)
+            .keyboardShortcut("p", modifiers: .command)
+
+            if filtered.contains(where: \.pinned) {
+                Label("\(filtered.filter(\.pinned).count)", systemImage: "pin.fill")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .labelStyle(.titleAndIcon)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.thinMaterial)
+    }
+
+    private var bottomBar: some View {
+        HStack {
+            Text("↵ 粘贴 · ⌘⇧P Pin · ⌘⌫ 删除 · esc 关闭")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Spacer()
+            Button("清空") { store.clear() }
+                .buttonStyle(.borderless)
+                .font(.caption)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.thinMaterial)
+    }
+
     private var listPane: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 1) {
+            LazyVStack(alignment: .leading, spacing: 2) {
                 ForEach(filtered) { entry in
                     row(entry)
                 }
             }
+            .padding(8)
         }
         .frame(width: 340)
     }
@@ -115,25 +148,34 @@ struct ClipboardPanelView: View {
     private func row(_ entry: ClipboardEntry) -> some View {
         HStack(spacing: 8) {
             Image(systemName: icon(for: entry.kind))
-                .frame(width: 16)
-                .foregroundStyle(.secondary)
+                .font(.callout)
+                .frame(width: 18)
+                .foregroundStyle(selected?.id == entry.id ? Color.accentColor : .secondary)
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.displayText)
-                    .lineLimit(2)
+                    .lineLimit(1)
                     .font(.callout)
-                Text(entry.date, style: .relative)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    Text(entry.date, style: .relative)
+                    if let app = entry.sourceApp, !app.isEmpty {
+                        Text(app).lineLimit(1)
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
-            Spacer()
+            Spacer(minLength: 4)
             if entry.pinned {
-                Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.orange)
+                Image(systemName: "pin.fill")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
             }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .contentShape(Rectangle())
-        .background(selected?.id == entry.id ? Color.accentColor.opacity(0.18) : .clear)
+        .contentShape(RoundedRectangle(cornerRadius: 8))
+        .background(selected?.id == entry.id ? Color.accentColor.opacity(0.18) : .clear,
+                    in: RoundedRectangle(cornerRadius: 8))
         .onTapGesture {
             if selectedID == entry.id { onPaste(entry) } else { selectedID = entry.id }
         }
@@ -168,17 +210,25 @@ struct ClipboardPanelView: View {
                 case .text, .rich:
                     ScrollView {
                         Text(entry.text)
-                            .font(.callout)
+                            .font(entry.kind == .text ? .system(.callout, design: .monospaced) : .callout)
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(12)
+                            .padding(16)
                     }
                 }
             } else {
-                Text("选择一条记录").foregroundStyle(.secondary)
+                VStack(spacing: 8) {
+                    Image(systemName: "doc.on.clipboard")
+                        .font(.title2)
+                        .foregroundStyle(.tertiary)
+                    Text("选择一条记录")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.thinMaterial)
     }
 
     private var shortcuts: some View {

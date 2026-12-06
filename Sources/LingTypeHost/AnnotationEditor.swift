@@ -90,34 +90,49 @@ struct AnnotationEditorView: View {
     // MARK: 工具栏
 
     private var toolbar: some View {
-        HStack(spacing: 6) {
-            ForEach(AnnotationTool.allCases) { tool in
+        HStack(spacing: 4) {
+            ForEach(Array(AnnotationTool.allCases.enumerated()), id: \.element.id) { index, tool in
+                if index == 2 || index == 7 || index == 10 {
+                    Divider().frame(height: 20).padding(.horizontal, 4)
+                }
                 Button {
                     doc.tool = tool
                 } label: {
                     Image(systemName: tool.symbol)
+                        .font(.callout)
+                        .imageScale(.medium)
+                        .foregroundStyle(doc.tool == tool ? Color.accentColor : .primary)
                         .frame(width: 30, height: 26)
-                        .background(doc.tool == tool ? Color.accentColor.opacity(0.25) : .clear,
+                        .background(doc.tool == tool ? Color.accentColor.opacity(0.2) : .clear,
                                     in: RoundedRectangle(cornerRadius: 6))
+                        .contentShape(RoundedRectangle(cornerRadius: 6))
                 }
                 .buttonStyle(.plain)
                 .help(tool.label)
             }
-            Divider().frame(height: 22)
+            Divider().frame(height: 20).padding(.horizontal, 4)
             ColorPicker("", selection: $doc.color).labelsHidden().frame(width: 30)
             Picker("", selection: $doc.lineWidth) {
                 Text("细").tag(CGFloat(2))
                 Text("中").tag(CGFloat(3))
                 Text("粗").tag(CGFloat(6))
             }
-            .frame(width: 70)
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 100)
             Spacer()
             Button { doc.undo() } label: { Image(systemName: "arrow.uturn.backward") }
+                .buttonStyle(.borderless)
                 .disabled(!doc.canUndo)
+                .help("撤销")
             Button { doc.redo() } label: { Image(systemName: "arrow.uturn.forward") }
+                .buttonStyle(.borderless)
                 .disabled(!doc.canRedo)
+                .help("重做")
         }
-        .padding(10)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.bar)
     }
 
     // MARK: 画布
@@ -345,24 +360,40 @@ struct AnnotationEditorView: View {
     }
 
     private var textStyleBar: some View {
-        HStack(spacing: 10) {
-            Text("文字").font(.caption).foregroundStyle(.secondary)
+        HStack(spacing: 12) {
+            Text("文字")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
             Stepper(value: fontSizeBinding, in: 8...96, step: 2) {
                 Text("\(Int(draft?.fontSize ?? doc.textFontSize)) pt")
-                    .font(.caption).frame(width: 44, alignment: .leading)
+                    .font(.callout.monospacedDigit())
+                    .frame(width: 44, alignment: .leading)
             }
+            .controlSize(.small)
+            Divider().frame(height: 18)
             ColorPicker("", selection: textColorBinding).labelsHidden().frame(width: 30)
-            Toggle(isOn: boldBinding) { Text("B").bold() }.toggleStyle(.button)
-            Toggle(isOn: backgroundBinding) { Text("背景") }.toggleStyle(.button)
+            Toggle(isOn: boldBinding) { Text("B").bold() }
+                .toggleStyle(.button)
+                .controlSize(.small)
+                .help("加粗")
+            Toggle(isOn: backgroundBinding) { Text("背景") }
+                .toggleStyle(.button)
+                .controlSize(.small)
+                .help("文字底色")
             if draft?.existingID != nil {
-                Button("删除", role: .destructive) { deleteEditing() }
+                Button(role: .destructive) { deleteEditing() } label: {
+                    Label("删除", systemImage: "trash")
+                }
+                .buttonStyle(.borderless)
+                .font(.callout)
             }
             Spacer()
             Text(draft == nil ? "点击画布任意位置输入文字" : "↵ 完成 · Esc 取消")
                 .font(.caption).foregroundStyle(.secondary)
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 12)
         .padding(.vertical, 6)
+        .background(.thinMaterial)
     }
 
     // MARK: 矢量绘制
@@ -421,15 +452,22 @@ struct AnnotationEditorView: View {
     // MARK: 底栏
 
     private var bottomBar: some View {
-        HStack {
-            Text(model.status).font(.caption).foregroundStyle(.secondary)
+        HStack(spacing: 8) {
+            Text(model.status)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
             Spacer()
-            Button("OCR 提取") { runOCR() }
-            Button("复制") { exportAndCopy() }
-            Button("保存…") { exportAndSave() }
-            Button("贴图") { pin() }
+            Button { runOCR() } label: { Label("OCR 提取", systemImage: "text.viewfinder") }
+            Button { exportAndCopy() } label: { Label("复制", systemImage: "doc.on.doc") }
+            Button { exportAndSave() } label: { Label("保存…", systemImage: "square.and.arrow.down") }
+            Button { pin() } label: { Label("贴图", systemImage: "pin") }
         }
-        .padding(10)
+        .buttonStyle(.bordered)
+        .font(.callout)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.bar)
     }
 
     // MARK: 导出

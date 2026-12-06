@@ -23,7 +23,8 @@ final class VoiceController {
             Task {
                 // 本地 LLM 润色：去口水词/补标点/专有名词大小写；失败回退原文
                 let polished = await LocalMLXEngine.shared.polishDictation(text, tone: mode?.tone ?? "")
-                let final = TextPolish.normalizeCJKSpacing(polished ?? text)
+                // 确定性兜底：即使模型不可用 / 漏删，也保证去口语词 + 中英数空格
+                let final = TextPolish.normalizeCJKSpacing(TextPolish.stripFillers(polished ?? text))
                 await MainActor.run {
                     self.overlay.hide()
                     self.inject(final)

@@ -16,9 +16,6 @@ final class InputController: IMKInputController {
         Array(candidates.dropFirst(page * pageSize).prefix(pageSize))
     }
     private var maxPage: Int { max(0, (candidates.count - 1) / pageSize) }
-    /// 输入流内 `=` 问 AI 模式（对标微信输入法，零全局快捷键成本）
-    private var aiMode = false
-    private var aiPrompt = ""
 
     private var engine: InputEngine? {
         (NSApp.delegate as? AppDelegate)?.engine
@@ -39,15 +36,6 @@ final class InputController: IMKInputController {
 
         let chars = event.charactersIgnoringModifiers ?? ""
 
-        // AI 问答模式优先处理
-        if aiMode { return handleAI(event: event, client: client) }
-        // 空组字时按 `=` 进入 AI 模式
-        if buffer.isEmpty && chars == "=" {
-            aiMode = true
-            aiPrompt = ""
-            updateAIMarked(client)
-            return true
-        }
         switch event.keyCode {
         case 51: // delete
             guard !buffer.isEmpty else { return false }
@@ -92,12 +80,6 @@ final class InputController: IMKInputController {
 
     override func commitComposition(_ sender: Any!) {
         guard let client = client() else { return }
-        if aiMode {
-            aiMode = false
-            aiPrompt = ""
-            clearMarkedText(client)
-            return
-        }
         if !buffer.isEmpty { commit(buffer, client: client) }
     }
 
@@ -167,55 +149,4 @@ final class InputController: IMKInputController {
         panel?.hide()
     }
 
-    // MARK: - `=` AI 问答模式
-
-    private func handleAI(event: NSEvent, client: IMKTextInput) -> Bool {
-        switch event.keyCode {
-        case 53: // esc 取消
-            aiMode = false
-            aiPrompt = ""
-            clearMarkedText(client)
-            return true
-        case 51: // delete
-            if !aiPrompt.isEmpty { aiPrompt.removeLast() }
-            updateAIMarked(client)
-            return true
-        case 36: // return 提交问题
-            let prompt = aiPrompt
-            aiMode = false
-            aiPrompt = ""
-            clearMarkedText(client)
-            guard !prompt.isEmpty else { return true }
-            InferenceClient.shared.askInline(prompt: prompt, context: "") { answer in
-                DispatchQueue.main.async {
-                    if let answer {
-                        client.insertText(answer, replacementRange: NSRange(location: NSNotFound, length: 0))
-                    }
-                }
-            }
-            return true
-        default:
-            if let c = event.characters, !c.isEmpty {
-                aiPrompt += c
-                updateAIMarked(client)
-            }
-            return true
-        }
-    }
-
-    private func updateAIMarked(_ client: IMKTextInput) {
-        let text = "✦ " + aiPrompt
-        let marked = NSAttributedString(string: text, attributes: [
-            .underlineStyle: NSUnderlineStyle.single.rawValue,
-            .foregroundColor: NSColor.systemPurple,
-        ])
-        client.setMarkedText(marked,
-                             selectionRange: NSRange(location: text.utf16.count, length: 0),
-                             replacementRange: NSRange(location: NSNotFound, length: 0))
-    }
-
-    private func clearMarkedText(_ client: IMKTextInput) {
-        client.setMarkedText("", selectionRange: NSRange(location: 0, length: 0),
-                             replacementRange: NSRange(location: NSNotFound, length: 0))
-    }
 }
