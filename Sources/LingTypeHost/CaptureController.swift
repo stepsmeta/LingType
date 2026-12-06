@@ -7,10 +7,13 @@ final class CaptureController {
     private var selectionPanel: RegionSelectionPanel?
     private var quickAccess: QuickAccessPanel?
     private var editor: AnnotationEditorWindow?
+    private var didRequestScreenPermission = false
 
     func captureRegion() {
-        // 屏幕录制权限
-        if !CGPreflightScreenCaptureAccess() {
+        // 屏幕录制权限：每次启动最多请求一次，避免反复弹窗。
+        // 授权持久性依赖稳定签名身份（见 install.sh 使用 Apple Development 证书）。
+        if !CGPreflightScreenCaptureAccess() && !didRequestScreenPermission {
+            didRequestScreenPermission = true
             CGRequestScreenCaptureAccess()
         }
         let panel = RegionSelectionPanel { [weak self] rect in

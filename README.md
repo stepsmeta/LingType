@@ -1,6 +1,10 @@
+<img src="docs/design/brand/logo-1024.png" width="120" alt="LingType logo">
+
 # LingType
 
 **中文创作者的本地 AI 输入台（macOS 专属 · Apple Silicon）。**
+
+[品牌手册](docs/design/brand/brand.md) · [主视觉海报](docs/design/brand/poster.png)
 
 打字、说话、截图、复制，四种输入汇入同一条 AI 加工流水线，**默认全部留在你的 Mac 上**。
 完全开源（GPL-3.0）、全部功能免费、无账号、无服务器、无遥测。

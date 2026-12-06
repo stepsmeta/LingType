@@ -13,4 +13,5 @@ Resources/*/*.entitlements
 Package.resolved
 models/*.safetensors
 models/*.gguf
+docs/design/brand/AppIcon.iconset/
 .DS_Store

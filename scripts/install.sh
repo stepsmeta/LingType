@@ -7,6 +7,12 @@ cd "$(dirname "$0")/.."
 CONFIG="${1:-Release}"
 DD="build"
 
+# 稳定签名身份：优先 Apple Development 证书（身份不变→TCC 授权持久，避免每次重建重新弹权限）。
+# 无证书时回退 ad-hoc（仅本地开发，权限不持久）。
+SIGN_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | grep -m1 'Apple Development' | sed -E 's/.*"(.*)".*/\1/')"
+if [ -z "$SIGN_IDENTITY" ]; then SIGN_IDENTITY="-"; fi
+echo "==> signing identity: $SIGN_IDENTITY"
+
 echo "==> xcodegen"
 xcodegen generate
 
@@ -24,7 +30,7 @@ build_and_sign() {
   local ok=0
   for attempt in 1 2 3; do
     xattr -cr "$app"
-    if codesign --force --sign - --timestamp=none "$app" 2>/dev/null; then ok=1; break; fi
+    if codesign --force --sign "$SIGN_IDENTITY" --timestamp=none "$app" 2>/dev/null; then ok=1; break; fi
     sleep 1
   done
   [ "$ok" = 1 ] || { echo "✗ codesign failed: $app"; exit 1; }
