@@ -22,10 +22,10 @@ struct HostPanelView: View {
 
             GroupBox("模块") {
                 Toggle("语音听写（⌃⌥D）", isOn: $voiceEnabled)
-                Toggle("截图 OCR（⌘⇧2）", isOn: $captureEnabled)
-                Toggle("剪贴板（⌘⇧V）", isOn: $clipboardEnabled)
+                Toggle("截图 OCR（⌃⌥S）", isOn: $captureEnabled)
+                Toggle("剪贴板（⌃⌥V）", isOn: $clipboardEnabled)
                     .onChange(of: clipboardEnabled) { on in coordinator.setClipboardEnabled(on) }
-                Toggle("AI Chat（⌥Space）", isOn: $chatEnabled)
+                Toggle("AI Chat（⌃⌥C）", isOn: $chatEnabled)
             }
             .toggleStyle(.switch)
 
@@ -197,10 +197,10 @@ struct HotkeySettingsView: View {
     var body: some View {
         Form {
             Section("全局快捷键") {
-                LabeledContent("⌥ Space", value: "AI Chat 浮窗")
+                LabeledContent("⌃⌥ C", value: "AI Chat 浮窗")
                 LabeledContent("⌃⌥ D", value: "按住说话，松开润色落字（Push-to-talk）")
-                LabeledContent("⌘⇧ V", value: "剪贴板历史")
-                LabeledContent("⌘⇧ 2", value: "区域截图 + OCR")
+                LabeledContent("⌃⌥ V", value: "剪贴板历史")
+                LabeledContent("⌃⌥ S", value: "区域截图 + OCR")
                 LabeledContent("输入中按 =", value: "就地问 AI（回车发送）")
             }
             Section("面板内") {

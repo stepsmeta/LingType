@@ -29,6 +29,17 @@ final class AnnotationEditorWindow {
     }
 }
 
+/// 内联文字编辑草稿（existingID 为 nil 表示新建）。
+private struct TextDraft {
+    var existingID: UUID?
+    var point: CGPoint
+    var text: String
+    var fontSize: CGFloat
+    var color: Color
+    var bold: Bool
+    var background: Bool
+}
+
 final class EditorModel: ObservableObject {
     let document: AnnotationDocument
     @Published var preview: Annotation?
@@ -41,6 +52,8 @@ struct AnnotationEditorView: View {
     @ObservedObject var doc: AnnotationDocument
     @State private var dragStart: CGPoint?
     @State private var penPoints: [CGPoint] = []
+    /// 内联文字编辑草稿：点击画布即出现文本框（所见即所得定位），commit 时才写回文档。
+    @State private var draft: TextDraft?
 
     init(model: EditorModel) {
         self.model = model
@@ -57,6 +70,10 @@ struct AnnotationEditorView: View {
     var body: some View {
         VStack(spacing: 0) {
             toolbar
+            if doc.tool == .text || draft != nil {
+                Divider()
+                textStyleBar
+            }
             Divider()
             ScrollView([.horizontal, .vertical]) {
                 canvas
@@ -67,6 +84,7 @@ struct AnnotationEditorView: View {
             Divider()
             bottomBar
         }
+        .onChange(of: doc.tool) { _ in commitDraft() }
     }
 
     // MARK: 工具栏
@@ -126,18 +144,33 @@ struct AnnotationEditorView: View {
             .frame(width: displaySize.width, height: displaySize.height)
             .allowsHitTesting(false)
 
-            // 文字标注
-            ForEach(doc.annotations.filter { $0.tool == .text }) { a in
-                Text(a.text)
-                    .font(.system(size: a.fontSize * scale, weight: .semibold))
-                    .foregroundStyle(a.color)
-                    .position(x: a.start.x * scale, y: a.start.y * scale)
+            // 文字标注（正在编辑的那条由内联文本框呈现，避免重影）
+            ForEach(doc.annotations.filter { $0.tool == .text && $0.id != draft?.existingID }) { a in
+                textLabel(a)
             }
 
             // 手势层
             Color.clear
                 .contentShape(Rectangle())
                 .gesture(dragGesture)
+                .simultaneousGesture(doubleTapGesture)
+
+            // 内联可编辑文本框：置于手势层之上，点击即聚焦、光标置末尾、所见即所得
+            if let d = draft {
+                InlineTextEditor(text: Binding(get: { draft?.text ?? "" },
+                                               set: { draft?.text = $0 }),
+                                 font: NSFont.systemFont(ofSize: d.fontSize * scale,
+                                                         weight: d.bold ? .bold : .regular),
+                                 color: NSColor(d.color),
+                                 onCommit: { commitDraft() },
+                                 onCancel: { cancelDraft() })
+                    .fixedSize()
+                    .padding(d.background ? 4 * scale : 2 * scale)
+                    .background(d.background ? Color.white.opacity(0.9) : Color.black.opacity(0.05),
+                                in: RoundedRectangle(cornerRadius: 3 * scale))
+                    .overlay(RoundedRectangle(cornerRadius: 3 * scale).stroke(Color.accentColor, lineWidth: 1))
+                    .offset(x: d.point.x * scale, y: d.point.y * scale)
+            }
         }
         .frame(width: displaySize.width, height: displaySize.height)
         .clipShape(RoundedRectangle(cornerRadius: 4))
@@ -185,7 +218,13 @@ struct AnnotationEditorView: View {
                 model.preview = nil
                 switch doc.tool {
                 case .text:
-                    promptText(at: start)
+                    if let hit = hitText(at: start) {
+                        if draft?.existingID == hit.id { commitDraft() }
+                        else { commitDraft(); beginEdit(hit) }
+                    } else {
+                        commitDraft()
+                        beginNew(at: start)
+                    }
                 case .counter:
                     doc.add(Annotation(tool: .counter, start: start, color: doc.color, number: doc.counter))
                 case .pen:
@@ -195,7 +234,7 @@ struct AnnotationEditorView: View {
                     }
                     penPoints = []
                 case .select:
-                    break
+                    break   // 双击编辑由 doubleTapGesture 处理
                 case .crop:
                     let r = CGRect(x: min(start.x, end.x), y: min(start.y, end.y),
                                    width: abs(end.x - start.x), height: abs(end.y - start.y))
@@ -209,18 +248,121 @@ struct AnnotationEditorView: View {
             }
     }
 
-    private func promptText(at point: CGPoint) {
-        let alert = NSAlert()
-        alert.messageText = "添加文字标注"
-        alert.addButton(withTitle: "确定")
-        alert.addButton(withTitle: "取消")
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
-        alert.accessoryView = field
-        alert.window.initialFirstResponder = field
-        if alert.runModal() == .alertFirstButtonReturn, !field.stringValue.isEmpty {
-            doc.add(Annotation(tool: .text, start: point, color: doc.color,
-                               text: field.stringValue, fontSize: 18))
+    // MARK: 内联文字编辑
+
+    private var doubleTapGesture: some Gesture {
+        SpatialTapGesture(count: 2).onEnded { value in
+            let p = CGPoint(x: value.location.x / scale, y: value.location.y / scale)
+            if let hit = hitText(at: p) { commitDraft(); beginEdit(hit) }
         }
+    }
+
+    private func beginNew(at point: CGPoint) {
+        draft = TextDraft(existingID: nil, point: point, text: "",
+                          fontSize: doc.textFontSize, color: doc.color,
+                          bold: doc.textBold, background: doc.textBackground)
+    }
+
+    private func beginEdit(_ a: Annotation) {
+        draft = TextDraft(existingID: a.id, point: a.start, text: a.text,
+                          fontSize: a.fontSize, color: a.color,
+                          bold: a.bold, background: a.background)
+    }
+
+    private func commitDraft() {
+        guard let d = draft else { return }
+        draft = nil
+        let trimmed = d.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let id = d.existingID {
+            if trimmed.isEmpty {
+                doc.remove(id)
+            } else {
+                doc.update(id) {
+                    $0.text = d.text; $0.start = d.point; $0.fontSize = d.fontSize
+                    $0.color = d.color; $0.bold = d.bold; $0.background = d.background
+                }
+            }
+        } else if !trimmed.isEmpty {
+            doc.add(Annotation(tool: .text, start: d.point, color: d.color, text: d.text,
+                               fontSize: d.fontSize, bold: d.bold, background: d.background))
+        }
+    }
+
+    private func cancelDraft() { draft = nil }   // 新建丢弃；已有恢复原样（未写回）
+
+    private func deleteEditing() {
+        guard let id = draft?.existingID else { return }
+        draft = nil
+        doc.remove(id)
+    }
+
+    /// 文本框左上角锚定点击点；命中检测用真实字体度量。
+    private func textSize(_ a: Annotation) -> CGSize {
+        let font = NSFont.systemFont(ofSize: a.fontSize, weight: a.bold ? .bold : .regular)
+        let s = (a.text as NSString).size(withAttributes: [.font: font])
+        let pad: CGFloat = a.background ? 8 : 0
+        return CGSize(width: max(s.width, 8) + pad, height: s.height + pad)
+    }
+
+    private func hitText(at p: CGPoint) -> Annotation? {
+        for a in doc.annotations where a.tool == .text {
+            let s = textSize(a)
+            let r = CGRect(x: a.start.x, y: a.start.y, width: s.width, height: s.height)
+            if r.insetBy(dx: -4, dy: -4).contains(p) { return a }
+        }
+        return nil
+    }
+
+    /// 静态文字渲染（画布与导出共用，保证所见即所得）。
+    private func textLabel(_ a: Annotation) -> some View {
+        Text(a.text)
+            .font(.system(size: a.fontSize * scale, weight: a.bold ? .bold : .regular))
+            .foregroundStyle(a.color)
+            .padding(a.background ? 4 * scale : 0)
+            .background(a.background ? Color.white.opacity(0.9) : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 3 * scale))
+            .fixedSize()
+            .offset(x: a.start.x * scale, y: a.start.y * scale)
+    }
+
+    // MARK: 文字样式条
+
+    private var fontSizeBinding: Binding<CGFloat> {
+        Binding(get: { draft?.fontSize ?? doc.textFontSize },
+                set: { v in if draft != nil { draft?.fontSize = v } else { doc.textFontSize = v } })
+    }
+    private var textColorBinding: Binding<Color> {
+        Binding(get: { draft?.color ?? doc.color },
+                set: { v in if draft != nil { draft?.color = v } else { doc.color = v } })
+    }
+    private var boldBinding: Binding<Bool> {
+        Binding(get: { draft?.bold ?? doc.textBold },
+                set: { v in if draft != nil { draft?.bold = v } else { doc.textBold = v } })
+    }
+    private var backgroundBinding: Binding<Bool> {
+        Binding(get: { draft?.background ?? doc.textBackground },
+                set: { v in if draft != nil { draft?.background = v } else { doc.textBackground = v } })
+    }
+
+    private var textStyleBar: some View {
+        HStack(spacing: 10) {
+            Text("文字").font(.caption).foregroundStyle(.secondary)
+            Stepper(value: fontSizeBinding, in: 8...96, step: 2) {
+                Text("\(Int(draft?.fontSize ?? doc.textFontSize)) pt")
+                    .font(.caption).frame(width: 44, alignment: .leading)
+            }
+            ColorPicker("", selection: textColorBinding).labelsHidden().frame(width: 30)
+            Toggle(isOn: boldBinding) { Text("B").bold() }.toggleStyle(.button)
+            Toggle(isOn: backgroundBinding) { Text("背景") }.toggleStyle(.button)
+            if draft?.existingID != nil {
+                Button("删除", role: .destructive) { deleteEditing() }
+            }
+            Spacer()
+            Text(draft == nil ? "点击画布任意位置输入文字" : "↵ 完成 · Esc 取消")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
     }
 
     // MARK: 矢量绘制
@@ -300,8 +442,7 @@ struct AnnotationEditorView: View {
             Canvas { ctx, _ in for a in doc.annotations { drawVector(a, ctx: &ctx) } }
                 .frame(width: displaySize.width, height: displaySize.height)
             ForEach(doc.annotations.filter { $0.tool == .text }) { a in
-                Text(a.text).font(.system(size: a.fontSize * scale, weight: .semibold))
-                    .foregroundStyle(a.color).position(x: a.start.x * scale, y: a.start.y * scale)
+                textLabel(a)
             }
         }
         .frame(width: displaySize.width, height: displaySize.height)
@@ -382,4 +523,72 @@ struct AnnotationEditorView: View {
 final class PinnedPanelRetainer {
     static let shared = PinnedPanelRetainer()
     var panels: [NSPanel] = []
+}
+
+/// 内联文字编辑器：NSTextField 承载，聚焦时光标置末尾（而非全选替换），
+///  提交 / 取消，宽度随内容自适应。
+private struct InlineTextEditor: NSViewRepresentable {
+    @Binding var text: String
+    var font: NSFont
+    var color: NSColor
+    var onCommit: () -> Void
+    var onCancel: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeNSView(context: Context) -> NSTextField {
+        let field = EndCaretTextField()
+        field.isBordered = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.placeholderString = "输入文字…"
+        field.font = font
+        field.textColor = color
+        field.stringValue = text
+        field.delegate = context.coordinator
+        DispatchQueue.main.async { field.window?.makeFirstResponder(field) }
+        return field
+    }
+
+    func updateNSView(_ nsView: NSTextField, context: Context) {
+        if nsView.stringValue != text { nsView.stringValue = text }
+        nsView.font = font
+        nsView.textColor = color
+        nsView.invalidateIntrinsicContentSize()
+    }
+
+    final class Coordinator: NSObject, NSTextFieldDelegate {
+        let parent: InlineTextEditor
+        init(_ parent: InlineTextEditor) { self.parent = parent }
+        func controlTextDidChange(_ obj: Notification) {
+            guard let field = obj.object as? NSTextField else { return }
+            parent.text = field.stringValue
+            field.invalidateIntrinsicContentSize()
+        }
+        func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+            if selector == #selector(NSResponder.insertNewline(_:)) { parent.onCommit(); return true }
+            if selector == #selector(NSResponder.cancelOperation(_:)) { parent.onCancel(); return true }
+            return false
+        }
+    }
+}
+
+/// 成为第一响应者时把光标放到末尾，避免「一输入就替换原文」。
+private final class EndCaretTextField: NSTextField {
+    override func becomeFirstResponder() -> Bool {
+        let ok = super.becomeFirstResponder()
+        if ok, let editor = currentEditor() {
+            editor.selectedRange = NSRange(location: (stringValue as NSString).length, length: 0)
+        }
+        return ok
+    }
+    override var intrinsicContentSize: NSSize {
+        guard let cell = cell else { return super.intrinsicContentSize }
+        var s = cell.cellSize(forBounds: NSRect(x: 0, y: 0,
+                                                width: CGFloat.greatestFiniteMagnitude,
+                                                height: CGFloat.greatestFiniteMagnitude))
+        s.width += 8
+        s.height += 4
+        return s
+    }
 }

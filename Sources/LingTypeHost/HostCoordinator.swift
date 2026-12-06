@@ -29,19 +29,20 @@ final class HostCoordinator: ObservableObject {
 
     private func registerHotkeys() {
         HotkeyHub.shared.unregisterAll()
-        // ⌥Space → Chat
-        HotkeyHub.shared.register(.init(keyCode: HotkeyHub.Key.space, modifiers: HotkeyHub.Mod.option)) { [weak self] in
+        // 统一 ⌃⌥ 家族：避开系统 ⌃Space/⌃⌥Space（输入源切换）与常见 App 快捷键（⌘⇧V 粘贴匹配、⌘⇧2 切标签、⌥Space Raycast）。
+        // ⌃⌥C → Chat
+        HotkeyHub.shared.register(.init(keyCode: HotkeyHub.Key.c, modifiers: HotkeyHub.Mod.control | HotkeyHub.Mod.option)) { [weak self] in
             self?.chatPanel.toggle()
         }
-        // ⌘⇧V → 剪贴板
-        HotkeyHub.shared.register(.init(keyCode: HotkeyHub.Key.v, modifiers: HotkeyHub.Mod.cmd | HotkeyHub.Mod.shift)) { [weak self] in
+        // ⌃⌥V → 剪贴板
+        HotkeyHub.shared.register(.init(keyCode: HotkeyHub.Key.v, modifiers: HotkeyHub.Mod.control | HotkeyHub.Mod.option)) { [weak self] in
             self?.clipboardPanel.toggle()
         }
-        // ⌘⇧2 → 截图
-        HotkeyHub.shared.register(.init(keyCode: HotkeyHub.Key.two, modifiers: HotkeyHub.Mod.cmd | HotkeyHub.Mod.shift)) { [weak self] in
+        // ⌃⌥S → 截图
+        HotkeyHub.shared.register(.init(keyCode: HotkeyHub.Key.s, modifiers: HotkeyHub.Mod.control | HotkeyHub.Mod.option)) { [weak self] in
             self?.capture.captureRegion()
         }
-        // ⌃⌥D 按住说话（Push-to-talk），松开结束并润色落字（避开系统 ⌃⌥Space 冲突）
+        // ⌃⌥D 按住说话（Push-to-talk），松开结束并润色落字
         if #available(macOS 26.0, *) {
             HotkeyHub.shared.registerHold(
                 .init(keyCode: HotkeyHub.Key.d, modifiers: HotkeyHub.Mod.control | HotkeyHub.Mod.option),

@@ -3,7 +3,7 @@ import Foundation
 import SwiftUI
 import ClipboardKit
 
-/// 剪贴板历史浮窗（⌘⇧V）：左列表 + 右富预览、搜索、类型过滤、Pin，对标 Raycast/Paste。
+/// 剪贴板历史浮窗（⌃⌥V）：左列表 + 右富预览、搜索、类型过滤、Pin，对标 Raycast/Paste。
 final class ClipboardPanel {
     private let panel: FloatingPanel
     private let store: ClipboardStore

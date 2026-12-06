@@ -3,7 +3,7 @@ import SwiftUI
 import LingTypeAI
 import LingTypeCore
 
-/// ⌥Space Chat 浮窗：本地/云端 BYOK、SSE 流式、选中文字即问、剪贴板上下文、会话历史、Markdown。
+/// ⌃⌥C Chat 浮窗：本地/云端 BYOK、SSE 流式、选中文字即问、剪贴板上下文、会话历史、Markdown。
 final class ChatPanel {
     private let panel: FloatingPanel
     let model: ChatModel
@@ -252,7 +252,7 @@ struct ChatView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     if model.messages.isEmpty && model.streamingText.isEmpty {
-                        Text(model.isLocal ? "本地 Qwen3.5 就绪（完全离线）。选中任意文字后按 ⌥Space 即可就地问。" : "选中任意文字后按 ⌥Space 即可就地问。")
+                        Text(model.isLocal ? "本地 Qwen3.5 就绪（完全离线）。选中任意文字后按 ⌃⌥C 即可就地问。" : "选中任意文字后按 ⌃⌥C 即可就地问。")
                             .font(.callout).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .center)
                             .padding(.top, 40)

@@ -7,8 +7,8 @@ final class TestDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         let combos: [(String, HotkeyHub.Combo)] = [
-            ("opt-space", .init(keyCode: HotkeyHub.Key.space, modifiers: HotkeyHub.Mod.option)),
-            ("cmd-shift-2", .init(keyCode: HotkeyHub.Key.two, modifiers: HotkeyHub.Mod.cmd | HotkeyHub.Mod.shift)),
+            ("ctrl-opt-c", .init(keyCode: HotkeyHub.Key.c, modifiers: HotkeyHub.Mod.control | HotkeyHub.Mod.option)),
+            ("ctrl-opt-s", .init(keyCode: HotkeyHub.Key.s, modifiers: HotkeyHub.Mod.control | HotkeyHub.Mod.option)),
         ]
         for (name, combo) in combos {
             HotkeyHub.shared.register(combo) {
@@ -16,6 +16,10 @@ final class TestDelegate: NSObject, NSApplicationDelegate {
                 FileHandle.standardOutput.write(Data("FIRED \(name)\n".utf8))
             }
         }
+        HotkeyHub.shared.registerHold(.init(keyCode: HotkeyHub.Key.d,
+                                            modifiers: HotkeyHub.Mod.control | HotkeyHub.Mod.option),
+                                      down: { FileHandle.standardOutput.write(Data("FIRED hold-down\n".utf8)) },
+                                      up: { FileHandle.standardOutput.write(Data("FIRED hold-up\n".utf8)) })
         FileHandle.standardOutput.write(Data("READY-SWIFTUI\n".utf8))
     }
 }

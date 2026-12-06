@@ -16,9 +16,9 @@ public final class HotkeyHub {
     }
 
     public enum Key {
-        public static let space: UInt32 = 49
+        public static let s: UInt32 = 1
+        public static let c: UInt32 = 8
         public static let v: UInt32 = 9
-        public static let two: UInt32 = 19
         public static let d: UInt32 = 2
     }
     public enum Mod {

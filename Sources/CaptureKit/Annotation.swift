@@ -51,12 +51,15 @@ public struct Annotation: Identifiable {
     public var lineWidth: CGFloat
     public var text: String
     public var fontSize: CGFloat
+    public var bold: Bool
+    public var background: Bool
     public var number: Int
     public var points: [CGPoint]   // pen 自由路径
 
     public init(tool: AnnotationTool, start: CGPoint, end: CGPoint = .zero,
                 color: Color = .red, lineWidth: CGFloat = 3, text: String = "",
-                fontSize: CGFloat = 18, number: Int = 1, points: [CGPoint] = []) {
+                fontSize: CGFloat = 18, bold: Bool = false, background: Bool = false,
+                number: Int = 1, points: [CGPoint] = []) {
         self.tool = tool
         self.start = start
         self.end = end == .zero ? start : end
@@ -64,6 +67,8 @@ public struct Annotation: Identifiable {
         self.lineWidth = lineWidth
         self.text = text
         self.fontSize = fontSize
+        self.bold = bold
+        self.background = background
         self.number = number
         self.points = points
     }
@@ -81,6 +86,10 @@ public final class AnnotationDocument: ObservableObject {
     @Published public var color: Color = .red
     @Published public var lineWidth: CGFloat = 3
     @Published public var counter: Int = 1
+    // 文字工具默认样式（新建文本框时套用）
+    @Published public var textFontSize: CGFloat = 20
+    @Published public var textBold: Bool = false
+    @Published public var textBackground: Bool = false
 
     public let baseImage: CGImage
     public let pixelatedImage: CGImage
@@ -108,6 +117,20 @@ public final class AnnotationDocument: ObservableObject {
         snapshot()
         annotations.append(annotation)
         if annotation.tool == .counter { counter += 1 }
+    }
+
+    /// 就地更新已有元素（带撤销快照）。
+    public func update(_ id: UUID, _ mutate: (inout Annotation) -> Void) {
+        guard let idx = annotations.firstIndex(where: { $0.id == id }) else { return }
+        snapshot()
+        mutate(&annotations[idx])
+    }
+
+    /// 删除元素（带撤销快照）。
+    public func remove(_ id: UUID) {
+        guard annotations.contains(where: { $0.id == id }) else { return }
+        snapshot()
+        annotations.removeAll { $0.id == id }
     }
 
     public func undo() {
