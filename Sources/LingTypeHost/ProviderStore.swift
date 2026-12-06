@@ -18,6 +18,10 @@ final class ProviderStore: ObservableObject {
         } else {
             configs = ProviderPresets.all
         }
+        // 本地模型始终可选
+        if !configs.contains(where: { $0.id == "local" }) {
+            configs.insert(ProviderPresets.local, at: 0)
+        }
         selectedID = UserDefaults.standard.string(forKey: selectedKey) ?? configs.first?.id ?? ""
     }
 

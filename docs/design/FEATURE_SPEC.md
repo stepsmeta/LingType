@@ -147,14 +147,14 @@
 | SSE 流式 | 全部 | ✅ | P0 |
 | Keychain 存 Key | Raycast | ✅ | P0 |
 | 自定义 OpenAI 兼容端点 | MacWhisper | ✅ | P0 |
-| 会话历史持久化 | ChatGPT | ⬜ | P1 |
-| 选中文字即问 | ChatGPT/Raycast | ⬜ | P1 |
-| 上下文来源横幅 | ChatGPT | ⬜ | P1 |
-| 剪贴板/截图引用为上下文 | Paste MCP | ⬜ | P1 |
+| 会话历史持久化 | ChatGPT | ✅ | P1 |
+| 选中文字即问 | ChatGPT/Raycast | ✅ | P1 |
+| 上下文来源横幅 | ChatGPT | ✅ 上下文条 | P1 |
+| 剪贴板引用为上下文 | Paste MCP | ✅ | P1 |
 | 预设 Agents（角色+模型） | Raycast | ⬜ | P2 |
 | Review→Apply 改写 | ChatGPT | ⬜ | P2 |
-| 本地模型 Chat（MLX） | Raycast | ⬜ | P1 |
-| Markdown 渲染 | 全部 | ⬜ | P1 |
+| 本地模型 Chat（MLX） | Raycast | ✅ | P1 |
+| Markdown 渲染 | 全部 | ✅ 行内 | P1 |
 | 多模型对比 | Raycast | ⬜ | P2 |
 
 ---

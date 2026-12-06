@@ -121,6 +121,30 @@ public actor LocalMLXEngine {
         return cleaned.isEmpty ? nil : cleaned
     }
 
+    /// 本地模型流式对话（ChatML 格式）。失败时流以错误结束，调用方回退。
+    public func streamChat(messages: [ChatMessage]) -> AsyncThrowingStream<String, Error> {
+        AsyncThrowingStream { continuation in
+            Task {
+                do {
+                    let container = try await ensureContainer()
+                    var prompt = messages.map { m -> String in
+                        "<|im_start|>\(m.role.rawValue)\n\(m.content)<|im_end|>\n"
+                    }.joined()
+                    prompt += "<|im_start|>assistant\n"
+                    let input = try await container.prepare(input: UserInput(prompt: prompt))
+                    let params = GenerateParameters(maxTokens: 512, temperature: 0.7, topP: 0.95)
+                    let stream = try await container.generate(input: input, parameters: params)
+                    for await event in stream {
+                        if case .chunk(let text) = event { continuation.yield(text) }
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+        }
+    }
+
     /// 语音听写润色：去口水词、补标点、中英混排空格、专有名词大小写。
     public func polishDictation(_ text: String, tone: String) async -> String? {
         guard !text.isEmpty else { return nil }

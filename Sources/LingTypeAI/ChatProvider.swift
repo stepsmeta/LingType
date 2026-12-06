@@ -67,6 +67,11 @@ public enum ProviderPresets {
         id: "ollama", name: "Ollama（本机）",
         baseURL: "http://127.0.0.1:11434/v1",
         defaultModel: "qwen3:0.6b", apiKeyAccount: "lingtype.ollama")
+    /// 内置本地模型（不联网、无需 Key）
+    public static let local = ProviderConfig(
+        id: "local", name: "本地 Qwen3.5",
+        baseURL: "", defaultModel: "mlx-community/Qwen3.5-0.8B-4bit",
+        apiKeyAccount: "lingtype.local")
 
-    public static let all = [bailianCN, bailianIntl, minimax, deepseek, ollama]
+    public static let all = [local, bailianCN, bailianIntl, minimax, deepseek, ollama]
 }
