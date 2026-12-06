@@ -25,6 +25,7 @@ targets:
     sources:
       - path: Sources/LingTypeHost
       - path: Resources/Host/AppIcon.icns
+      - path: Resources/Host/MenuIcon.png
     dependencies:
       - package: LingType
         product: LingTypeCore
