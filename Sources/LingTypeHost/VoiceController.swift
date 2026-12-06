@@ -6,7 +6,7 @@ import LingTypeAI
 /// 语音听写编排：Push-to-talk → 流式识别 → 本地 LLM 润色（去口水词/混排）→ 光标处落字。
 @available(macOS 26.0, *)
 final class VoiceController {
-    private let engine = DictationEngine()
+    private let engine = DictationClient()
     private let overlay = VoiceOverlay()
     private let modeStore: VoiceModeStore
     private var targetPid: pid_t?
@@ -47,13 +47,12 @@ final class VoiceController {
         targetPid = app?.processIdentifier
         activeMode = modeStore.resolve(bundleID: app?.bundleIdentifier)
         overlay.show(mode: activeMode?.name ?? "听写")
-        let hotwords = modeStore.hotwords
-        Task { await engine.start(contextualStrings: hotwords) }
+        engine.start(contextualStrings: modeStore.hotwords)
     }
 
     /// 松开结束（触发定稿 → 润色 → 落字）
     func endPushToTalk() {
-        Task { await engine.stop() }
+        engine.stop()
     }
 
     private func inject(_ text: String) {

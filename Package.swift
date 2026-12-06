@@ -15,6 +15,7 @@ let package = Package(
         .executable(name: "LingTypeHost", targets: ["LingTypeHost"]),
         .executable(name: "LingTypeBench", targets: ["LingTypeBench"]),
         .executable(name: "HotkeyTest", targets: ["HotkeyTest"]),
+        .executable(name: "LingTypeDictationHelper", targets: ["LingTypeDictationHelper"]),
     ],
     dependencies: [
         // 端侧推理（M0 spike）：Qwen3.5 原生 Swift 实现 + HuggingFace 下载/分词
@@ -49,6 +50,8 @@ let package = Package(
             .product(name: "Tokenizers", package: "swift-transformers"),
         ]),
         .executableTarget(name: "HotkeyTest", dependencies: ["LingTypeCore"]),
+        // 听写隔离进程：Speech 框架若内部陷阱只死本子进程，宿主不受影响
+        .executableTarget(name: "LingTypeDictationHelper", dependencies: ["VoiceKit"]),
         .testTarget(name: "LingTypeTests", dependencies: ["LingTypeCore", "LingTypeAI", "VoiceKit", "CaptureKit", "LingTypeEngine", "ClipboardKit"]),
     ],
     swiftLanguageModes: [.v5]

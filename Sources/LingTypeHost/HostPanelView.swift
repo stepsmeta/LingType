@@ -66,6 +66,7 @@ struct HostPanelView: View {
 struct SettingsView: View {
     @ObservedObject var providers: ProviderStore
     @ObservedObject var voiceModes: VoiceModeStore
+    @ObservedObject var hotkeys: HotkeyStore
 
     var body: some View {
         TabView {
@@ -75,7 +76,7 @@ struct SettingsView: View {
                 .tabItem { Label("本地模型", systemImage: "cpu") }
             VoiceSettingsView(store: voiceModes)
                 .tabItem { Label("语音", systemImage: "waveform") }
-            HotkeySettingsView()
+            HotkeySettingsView(store: hotkeys)
                 .tabItem { Label("快捷键", systemImage: "keyboard") }
             AboutView()
                 .tabItem { Label("关于", systemImage: "info.circle") }
@@ -194,14 +195,19 @@ struct LocalModelSettingsView: View {
 }
 
 struct HotkeySettingsView: View {
+    @ObservedObject var store: HotkeyStore
     var body: some View {
         Form {
             Section("全局快捷键") {
-                LabeledContent("⌃⌥ C", value: "AI Chat 浮窗")
-                LabeledContent("⌃⌥ D", value: "按住说话，松开润色落字（Push-to-talk）")
-                LabeledContent("⌃⌥ V", value: "剪贴板历史")
-                LabeledContent("⌃⌥ S", value: "区域截图 + OCR")
+                ForEach(HotkeyAction.allCases) { action in
+                    HotkeyRow(action: action, store: store)
+                }
                 LabeledContent("输入中按 =", value: "就地问 AI（回车发送）")
+                if !store.warning.isEmpty {
+                    Text(store.warning).font(.caption).foregroundStyle(.orange)
+                }
+                Text("全局热键会占用对应组合键。若与其它软件冲突，请改键或关闭该开关。")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Section("面板内") {
                 LabeledContent("↵", value: "确认 / 粘贴 / 发送")

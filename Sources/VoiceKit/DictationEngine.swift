@@ -1,18 +1,19 @@
 import AVFoundation
 import Speech
 
-/// 本地语音听写引擎（macOS 26 SpeechAnalyzer + SpeechTranscriber，系统模型，全离线）。
-/// 流式渐进出字（volatile），停止后 finalize 得到定稿。
-@available(macOS 26.0, *)
+/// 本地语音听写引擎：SFSpeechRecognizer 设备端（on-device）流式识别，全离线。
+/// 选用成熟 API 而非 SpeechAnalyzer：后者在部分 macOS 26 构建上资产状态不稳定、
+/// 且会在内部 precondition 陷阱（SIGTRAP）直接带崩进程。
+/// 本引擎运行于隔离子进程（LingTypeDictationHelper），双重保险。
 public final class DictationEngine {
     public var onPartial: ((String) -> Void)?
     public var onFinal: ((String) -> Void)?
     public var onError: ((String) -> Void)?
 
     private let audioEngine = AVAudioEngine()
-    private var analyzer: SpeechAnalyzer?
-    private var inputContinuation: AsyncStream<AnalyzerInput>.Continuation?
-    private var resultsTask: Task<Void, Never>?
+    private var recognizer: SFSpeechRecognizer?
+    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var task: SFSpeechRecognitionTask?
     private var latestText = ""
     public private(set) var isRunning = false
 
@@ -22,56 +23,46 @@ public final class DictationEngine {
                       contextualStrings: [String] = []) async {
         guard !isRunning else { return }
         do {
-            // 麦克风权限
             let granted = await AVCaptureDevice.requestAccess(for: .audio)
             guard granted else { onError?("未获得麦克风权限"); return }
+            let auth = await withCheckedContinuation { cont in
+                SFSpeechRecognizer.requestAuthorization { cont.resume(returning: $0) }
+            }
+            guard auth == .authorized else { onError?("未获得语音识别权限"); return }
 
-            let locale = Locale(identifier: localeIdentifier)
-            guard let supported = await SpeechTranscriber.supportedLocale(equivalentTo: locale) else {
-                onError?("不支持的语言：\(localeIdentifier)")
+            guard let rec = SFSpeechRecognizer(locale: Locale(identifier: localeIdentifier)),
+                  rec.isAvailable else {
+                onError?("不支持的语言或识别器不可用：\(localeIdentifier)")
                 return
             }
-            let transcriber = SpeechTranscriber(locale: supported, preset: .progressiveTranscription)
-
-            // 模型资产：未安装则下载（系统托管，跨 App 共享）
-            let status = await AssetInventory.status(forModules: [transcriber])
-            if status < .installed {
-                if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
-                    try await request.downloadAndInstall()
-                }
+            guard rec.supportsOnDeviceRecognition else {
+                onError?("该语言暂不支持设备端离线识别：\(localeIdentifier)")
+                return
             }
 
-            let analyzer = SpeechAnalyzer(modules: [transcriber])
-            // 个人词库热词注入（专有名词识别率）
-            if !contextualStrings.isEmpty {
-                let context = AnalysisContext()
-                context.contextualStrings[.general] = contextualStrings
-                try await analyzer.setContext(context)
-            }
-            self.analyzer = analyzer
+            let req = SFSpeechAudioBufferRecognitionRequest()
+            req.shouldReportPartialResults = true
+            req.requiresOnDeviceRecognition = true
+            if !contextualStrings.isEmpty { req.contextualStrings = contextualStrings }
+
             latestText = ""
-
-            let inputSequence = AsyncStream<AnalyzerInput> { continuation in
-                self.inputContinuation = continuation
-            }
-            try await analyzer.start(inputSequence: inputSequence)
-
-            resultsTask = Task { [weak self] in
-                do {
-                    for try await result in transcriber.results {
-                        let text = String(result.text.characters)
-                        self?.latestText = text
-                        self?.onPartial?(text)
-                    }
-                } catch {
-                    self?.onError?("识别中断：\(error.localizedDescription)")
+            recognizer = rec
+            request = req
+            task = rec.recognitionTask(with: req) { [weak self] result, error in
+                guard let self else { return }
+                if let result {
+                    self.latestText = result.bestTranscription.formattedString
+                    self.onPartial?(self.latestText)
+                }
+                if let error {
+                    self.onError?("识别中断：\(error.localizedDescription)")
                 }
             }
 
             let inputNode = audioEngine.inputNode
             let format = inputNode.outputFormat(forBus: 0)
             inputNode.installTap(onBus: 0, bufferSize: 2048, format: format) { [weak self] buffer, _ in
-                self?.inputContinuation?.yield(AnalyzerInput(buffer: buffer))
+                self?.request?.append(buffer)
             }
             audioEngine.prepare()
             try audioEngine.start()
@@ -83,16 +74,17 @@ public final class DictationEngine {
     }
 
     public func stop() async {
-        guard isRunning || analyzer != nil else { return }
+        guard isRunning || task != nil else { return }
         isRunning = false
         audioEngine.stop()
         audioEngine.inputNode.removeTap(onBus: 0)
-        inputContinuation?.finish()
-        inputContinuation = nil
-        try? await analyzer?.finalizeAndFinishThroughEndOfInput()
-        await resultsTask?.value
-        resultsTask = nil
-        analyzer = nil
+        request?.endAudio()
+        // 给定稿一点时间到达；超时则用最近一次 partial
+        try? await Task.sleep(nanoseconds: 600_000_000)
+        task?.cancel()
+        task = nil
+        request = nil
+        recognizer = nil
         let final = latestText.trimmingCharacters(in: .whitespacesAndNewlines)
         if !final.isEmpty { onFinal?(final) }
     }

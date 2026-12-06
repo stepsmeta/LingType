@@ -20,6 +20,12 @@ build_app() {
     -destination 'platform=macOS,arch=arm64' \
     -skipMacroValidation CODE_SIGNING_ALLOWED=NO build | tail -2
   local app="$DD/Build/Products/$CONFIG/$scheme.app"
+  if [ "$scheme" = "LingTypeHost" ]; then
+    mkdir -p "$app/Contents/Helpers"
+    cp ".build/release/LingTypeDictationHelper" "$app/Contents/Helpers/LingTypeDictationHelper"
+    xattr -cr "$app/Contents/Helpers/LingTypeDictationHelper"
+    codesign --force --sign "$SIGN_IDENTITY" --timestamp=none "$app/Contents/Helpers/LingTypeDictationHelper" 2>/dev/null || true
+  fi
   local ok=0
   for attempt in 1 2 3; do
     xattr -cr "$app"
@@ -28,6 +34,9 @@ build_app() {
   done
   [ "$ok" = 1 ] || { echo "✗ codesign failed: $app"; exit 1; }
 }
+
+echo "==> build dictation helper (隔离进程)"
+swift build -c release --product LingTypeDictationHelper > /dev/null
 
 build_app LingTypeIME
 build_app LingTypeHost

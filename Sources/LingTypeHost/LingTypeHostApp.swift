@@ -27,7 +27,8 @@ struct LingTypeHostApp: App {
 
         Settings {
             SettingsView(providers: appDelegate.coordinator.providers,
-                         voiceModes: appDelegate.coordinator.voiceModes)
+                         voiceModes: appDelegate.coordinator.voiceModes,
+                         hotkeys: appDelegate.coordinator.hotkeys)
         }
     }
 }

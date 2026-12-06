@@ -26,6 +26,13 @@ build_and_sign() {
     -destination 'platform=macOS,arch=arm64' \
     -skipMacroValidation CODE_SIGNING_ALLOWED=NO build | tail -2
   local app="$DD/Build/Products/$CONFIG/$scheme.app"
+  # 听写隔离子进程嵌入宿主 bundle（Speech 陷阱只死子进程，不帶崩宿主）
+  if [ "$scheme" = "LingTypeHost" ]; then
+    mkdir -p "$app/Contents/Helpers"
+    cp ".build/release/LingTypeDictationHelper" "$app/Contents/Helpers/LingTypeDictationHelper"
+    xattr -cr "$app/Contents/Helpers/LingTypeDictationHelper"
+    codesign --force --sign "$SIGN_IDENTITY" --timestamp=none "$app/Contents/Helpers/LingTypeDictationHelper" 2>/dev/null || true
+  fi
   # com.apple.provenance 偶发导致 codesign 拒绝 detritus；清理+签名重试
   local ok=0
   for attempt in 1 2 3; do
@@ -36,6 +43,9 @@ build_and_sign() {
   [ "$ok" = 1 ] || { echo "✗ codesign failed: $app"; exit 1; }
   echo "    signed: $app"
 }
+
+echo "==> build dictation helper (隔离进程)"
+swift build -c release --product LingTypeDictationHelper > /dev/null
 
 build_and_sign LingTypeIME
 build_and_sign LingTypeHost

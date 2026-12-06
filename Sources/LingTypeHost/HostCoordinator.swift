@@ -8,6 +8,7 @@ final class HostCoordinator: ObservableObject {
     let providers = ProviderStore()
     let voiceModes = VoiceModeStore()
     let capture = CaptureController()
+    let hotkeys = HotkeyStore()
     lazy var clipboardPanel = ClipboardPanel(store: clipboard)
     lazy var chatPanel = ChatPanel(providers: providers)
     private var voiceController: AnyObject?
@@ -20,6 +21,7 @@ final class HostCoordinator: ObservableObject {
         if #available(macOS 26.0, *) {
             voiceController = VoiceController(modeStore: voiceModes)
         }
+        hotkeys.onChange = { [weak self] in self?.registerHotkeys() }
         registerHotkeys()
     }
 
@@ -29,29 +31,32 @@ final class HostCoordinator: ObservableObject {
 
     private func registerHotkeys() {
         HotkeyHub.shared.unregisterAll()
-        // 统一 ⌃⌥ 家族：避开系统 ⌃Space/⌃⌥Space（输入源切换）与常见 App 快捷键（⌘⇧V 粘贴匹配、⌘⇧2 切标签、⌥Space Raycast）。
-        // ⌃⌥C → Chat
-        HotkeyHub.shared.register(.init(keyCode: HotkeyHub.Key.c, modifiers: HotkeyHub.Mod.control | HotkeyHub.Mod.option)) { [weak self] in
-            self?.chatPanel.toggle()
+        // 默认 ⌃⌥ 家族（避开系统输入源切换与常见 App 快捷键）；用户可在面板改键 / 关闭以消除冲突。
+        var failed: [String] = []
+        let b = { [hotkeys] (a: HotkeyAction) in hotkeys.binding(a) }
+        if b(.chat).enabled {
+            if !HotkeyHub.shared.register(b(.chat).combo, handler: { [weak self] in self?.chatPanel.toggle() }) {
+                failed.append(HotkeyAction.chat.title)
+            }
         }
-        // ⌃⌥V → 剪贴板
-        HotkeyHub.shared.register(.init(keyCode: HotkeyHub.Key.v, modifiers: HotkeyHub.Mod.control | HotkeyHub.Mod.option)) { [weak self] in
-            self?.clipboardPanel.toggle()
+        if b(.clipboard).enabled {
+            if !HotkeyHub.shared.register(b(.clipboard).combo, handler: { [weak self] in self?.clipboardPanel.toggle() }) {
+                failed.append(HotkeyAction.clipboard.title)
+            }
         }
-        // ⌃⌥S → 截图
-        HotkeyHub.shared.register(.init(keyCode: HotkeyHub.Key.s, modifiers: HotkeyHub.Mod.control | HotkeyHub.Mod.option)) { [weak self] in
-            self?.capture.captureRegion()
+        if b(.capture).enabled {
+            if !HotkeyHub.shared.register(b(.capture).combo, handler: { [weak self] in self?.capture.captureRegion() }) {
+                failed.append(HotkeyAction.capture.title)
+            }
         }
-        // ⌃⌥D 按住说话（Push-to-talk），松开结束并润色落字
-        if #available(macOS 26.0, *) {
-            HotkeyHub.shared.registerHold(
-                .init(keyCode: HotkeyHub.Key.d, modifiers: HotkeyHub.Mod.control | HotkeyHub.Mod.option),
-                down: { [weak self] in
-                    (self?.voiceController as? VoiceController)?.beginPushToTalk()
-                },
-                up: { [weak self] in
-                    (self?.voiceController as? VoiceController)?.endPushToTalk()
-                })
+        if b(.voice).enabled, #available(macOS 26.0, *) {
+            let ok = HotkeyHub.shared.registerHold(
+                b(.voice).combo,
+                down: { [weak self] in (self?.voiceController as? VoiceController)?.beginPushToTalk() },
+                up: { [weak self] in (self?.voiceController as? VoiceController)?.endPushToTalk() })
+            if !ok { failed.append(HotkeyAction.voice.title) }
         }
+        hotkeys.warning = failed.isEmpty ? ""
+            : "以下快捷键被其它程序占用、注册失败：\(failed.joined(separator: "、"))。请改键或关闭。"
     }
 }

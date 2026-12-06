@@ -40,17 +40,20 @@ public final class HotkeyHub {
 
     private init() {}
 
-    /// 按下即触发。
-    public func register(_ combo: Combo, handler: @escaping () -> Void) {
+    /// 按下即触发。返回是否注册成功（失败通常=被其它进程占用）。
+    @discardableResult
+    public func register(_ combo: Combo, handler: @escaping () -> Void) -> Bool {
         register(combo, down: handler, up: nil)
     }
 
     /// 按住触发 down，松开触发 up（Push-to-talk）。
-    public func registerHold(_ combo: Combo, down: @escaping () -> Void, up: @escaping () -> Void) {
+    @discardableResult
+    public func registerHold(_ combo: Combo, down: @escaping () -> Void, up: @escaping () -> Void) -> Bool {
         register(combo, down: down, up: up)
     }
 
-    private func register(_ combo: Combo, down: @escaping () -> Void, up: (() -> Void)?) {
+    @discardableResult
+    private func register(_ combo: Combo, down: @escaping () -> Void, up: (() -> Void)?) -> Bool {
         installHandlerIfNeeded()
         let id = nextID
         nextID += 1
@@ -59,8 +62,9 @@ public final class HotkeyHub {
         let hotKeyID = EventHotKeyID(signature: OSType(0x4C545950), id: id) // 'LTYP'
         let status = RegisterEventHotKey(combo.keyCode, combo.modifiers, hotKeyID,
                                          GetApplicationEventTarget(), 0, &ref)
-        if status == noErr, let ref { refs.append(ref) }
-        else { NSLog("LingType hotkey register failed: \(status)") }
+        if status == noErr, let ref { refs.append(ref); return true }
+        NSLog("LingType hotkey register failed: \(status)")
+        return false
     }
 
     public func unregisterAll() {
