@@ -13,6 +13,7 @@ final class VoiceController {
     private var activeMode: VoiceMode?
     /// 已实时注入的 provisional 文本；每次 partial 用它做"选中-替换"，定稿时换成润色结果。
     private var provisional = ""
+    private var didPromptAX = false
 
     init(modeStore: VoiceModeStore) {
         self.modeStore = modeStore
@@ -56,9 +57,16 @@ final class VoiceController {
         targetPid = app?.processIdentifier
         activeMode = modeStore.resolve(bundleID: app?.bundleIdentifier)
         provisional = ""
-        // 光标定位 + 实时落字依赖辅助功能；未授权时引导一次（不阻塞录制）
+        // 光标定位 + 实时落字依赖辅助功能。每次启动只弹一次系统授权；
+        // 若已授权仍无效（列表中带蓝锁=二进制更新后需重新确认），给明确修复指引。
         if !TextInjector.hasAccessibilityPermission {
-            TextInjector.promptForAccessibility()
+            if !didPromptAX {
+                didPromptAX = true
+                TextInjector.promptForAccessibility()
+            } else {
+                notify("辅助功能未生效",
+                       "在 系统设置→隐私与安全性→辅助功能 中，把 LingType 开关关闭再打开（图标带蓝锁表示需重新确认），或移除后用 + 重新添加 /Applications/LingType.app。")
+            }
         }
         overlay.show(mode: activeMode?.name ?? "听写", near: CaretLocator.rect())
         engine.start(contextualStrings: modeStore.hotwords)

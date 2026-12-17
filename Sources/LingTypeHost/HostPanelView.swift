@@ -142,6 +142,15 @@ struct HostPanelView: View {
             SettingsLink { Text("设置…") }
                 .buttonStyle(.borderless)
             Spacer()
+            TimelineView(.periodic(from: .now, by: 2)) { _ in
+                Button { coordinator.fixAccessibility() } label: {
+                    Label(coordinator.hasAccessibility ? "辅助功能已授权" : "辅助功能未授权",
+                          systemImage: coordinator.hasAccessibility ? "checkmark.shield" : "exclamationmark.shield")
+                        .foregroundStyle(coordinator.hasAccessibility ? Color.green : Color.orange)
+                }
+                .buttonStyle(.borderless)
+                .help("听写的实时落字与光标定位需要辅助功能权限。已授权仍提示？在列表中把 LingType 开关关闭再打开（图标带蓝锁表示需重新确认），或移除后重新添加。")
+            }
             Button("退出") { NSApp.terminate(nil) }
                 .buttonStyle(.borderless)
         }

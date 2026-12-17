@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import LingTypeCore
+import VoiceKit
 
 /// 宿主总编排：持有各模块面板/控制器，注册全局快捷键，管理模块开关。
 final class HostCoordinator: ObservableObject {
@@ -27,6 +28,19 @@ final class HostCoordinator: ObservableObject {
 
     func setClipboardEnabled(_ on: Bool) {
         if on { clipboard.start() } else { clipboard.stop() }
+    }
+
+    var hasAccessibility: Bool { TextInjector.hasAccessibilityPermission }
+
+    /// 打开辅助功能设置；未授权时先弹系统授权提示。
+    /// 蓝锁提示（已授权仍无效）= 二进制更新后旧授权失效：需把 LingType 开关关掉再打开，或移除后重新添加。
+    func fixAccessibility() {
+        if !TextInjector.hasAccessibilityPermission {
+            TextInjector.promptForAccessibility()
+        }
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     private func registerHotkeys() {

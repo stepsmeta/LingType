@@ -79,6 +79,7 @@ ls "$HOME/Library/Input Methods/LingTypeIME.app" /Applications/LingType.app
 |---|---|
 | 系统设置「键盘 → 输入法」看不到 LingType | macOS TIS 缓存；**注销并重新登录**后添加（所有第三方输入法皆然） |
 | 首次截图/听写反复弹权限 | 分发签名变化导致 TCC 不认识新 cdhash；用稳定 Apple Development 签名安装，授权一次即可 |
+| 已授权辅助功能仍提示未授权 | 辅助功能列表中 LingType 图标带**蓝色锁标** = 二进制已更新、旧授权失效。把开关**关闭再打开**；或点 "-" 移除后用 "+" 重新添加 `/Applications/LingType.app` |
 | App 被 Gatekeeper 拦截 | 右键 → 打开；或 `xattr -dr com.apple.quarantine <app>`（安装脚本已自动执行） |
 | 国内网络 SPM 拉取失败 | `./scripts/local-mirrors.sh`（仅本仓库生效）；模型下载自动走 `HF_ENDPOINT=https://hf-mirror.com` |
 | 首次 AI 功能较慢 | 首次会下载本地模型（约 424MB）并编译 Metal shader，属正常冷启动 |
