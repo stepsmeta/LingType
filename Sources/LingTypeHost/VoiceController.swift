@@ -11,11 +11,17 @@ final class VoiceController {
     private let modeStore: VoiceModeStore
     private var targetPid: pid_t?
     private var activeMode: VoiceMode?
+    /// 已实时注入的 provisional 文本；每次 partial 用它做"选中-替换"，定稿时换成润色结果。
+    private var provisional = ""
 
     init(modeStore: VoiceModeStore) {
         self.modeStore = modeStore
         engine.onPartial = { [weak self] text in
-            DispatchQueue.main.async { self?.overlay.update(text: text.isEmpty ? "聆听中…" : text) }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.overlay.update(text: text.isEmpty ? "聆听中…" : text)
+                self.liveInsert(text)
+            }
         }
         engine.onFinal = { [weak self] text in
             guard let self else { return }
@@ -26,49 +32,67 @@ final class VoiceController {
                 // 确定性兜底：即使模型不可用 / 漏删，也保证去口语词 + 中英数空格
                 let final = TextPolish.normalizeCJKSpacing(TextPolish.stripFillers(polished ?? text))
                 await MainActor.run {
-                    self.overlay.hide()
-                    self.inject(final)
+                    self.commitFinal(final)
                 }
             }
         }
         engine.onError = { [weak self] message in
             DispatchQueue.main.async {
-                self?.overlay.hide()
-                self?.notify("听写失败", message)
+                guard let self else { return }
+                self.liveInsert("")          // 清掉已注入的半成品
+                self.provisional = ""
+                self.overlay.hide()
+                self.notify("听写失败", message)
             }
         }
     }
 
     var isRunning: Bool { engine.isRunning }
 
-    /// 按住说话开始
+    /// 按住说话开始：录制指示器锚定光标/输入框，识别文字实时落入。
     func beginPushToTalk() {
         guard !engine.isRunning else { return }
         let app = NSWorkspace.shared.frontmostApplication
         targetPid = app?.processIdentifier
         activeMode = modeStore.resolve(bundleID: app?.bundleIdentifier)
-        overlay.show(mode: activeMode?.name ?? "听写")
+        provisional = ""
+        // 光标定位 + 实时落字依赖辅助功能；未授权时引导一次（不阻塞录制）
+        if !TextInjector.hasAccessibilityPermission {
+            TextInjector.promptForAccessibility()
+        }
+        overlay.show(mode: activeMode?.name ?? "听写", near: CaretLocator.rect())
         engine.start(contextualStrings: modeStore.hotwords)
     }
 
-    /// 松开结束（触发定稿 → 润色 → 落字）
+    /// 松开结束（触发定稿 → 润色 → 替换 provisional）
     func endPushToTalk() {
         engine.stop()
     }
 
-    private func inject(_ text: String) {
-        guard !text.isEmpty else { return }
+    /// 实时流式落字：用新 partial 替换上一段 provisional。
+    private func liveInsert(_ text: String) {
         guard let pid = targetPid,
-              let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated else {
-            copyToClipboard(text)
+              let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated,
+              TextInjector.hasAccessibilityPermission else { return }
+        TextInjector.replaceProvisional(text, previous: provisional, toPid: pid)
+        provisional = text
+    }
+
+    /// 定稿：润色结果替换 provisional；无辅助功能权限时降级剪贴板。
+    private func commitFinal(_ text: String) {
+        overlay.hide()
+        guard let pid = targetPid,
+              let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated,
+              TextInjector.hasAccessibilityPermission else {
+            provisional = ""
+            if !text.isEmpty {
+                copyToClipboard(text)
+                notify("已复制到剪贴板", "授予辅助功能权限后可实时落字到光标处")
+            }
             return
         }
-        if TextInjector.hasAccessibilityPermission {
-            TextInjector.type(text: text, toPid: pid)
-        } else {
-            copyToClipboard(text)
-            notify("已复制到剪贴板", "授予辅助功能权限后可自动落字到光标处")
-        }
+        TextInjector.replaceProvisional(text, previous: provisional, toPid: pid)
+        provisional = ""
     }
 
     private func copyToClipboard(_ text: String) {
@@ -97,11 +121,25 @@ final class VoiceOverlay {
         panel.level = .screenSaver
     }
 
-    func show(mode: String) {
+    /// 锚定光标/输入框上方；拿不到光标时退化为屏幕底部居中。
+    func show(mode: String, near caret: CGRect? = nil) {
         model.text = "🎙 聆听中…（\(mode)）"
         guard let screen = NSScreen.main else { return }
-        let f = screen.visibleFrame
-        panel.setFrameOrigin(NSPoint(x: f.midX - 230, y: f.minY + 60))
+        let visible = screen.visibleFrame
+        let size = caret == nil ? NSSize(width: 460, height: 64) : NSSize(width: 320, height: 44)
+        var origin: NSPoint
+        if let caret {
+            // AX 矩形为屏幕左上原点；换算为 NS 左下原点，置于光标上方 8pt
+            let caretTopNS = screen.frame.height - caret.minY
+            var x = caret.midX - size.width / 2
+            var y = caretTopNS + 8
+            x = min(max(x, visible.minX + 8), visible.maxX - size.width - 8)
+            y = min(y, visible.maxY - size.height - 8)
+            origin = NSPoint(x: x, y: y)
+        } else {
+            origin = NSPoint(x: visible.midX - size.width / 2, y: visible.minY + 60)
+        }
+        panel.setFrame(NSRect(origin: origin, size: size), display: true)
         panel.orderFront(nil)
     }
 

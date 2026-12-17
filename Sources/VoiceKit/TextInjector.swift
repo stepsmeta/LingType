@@ -57,4 +57,30 @@ public enum TextInjector {
             usleep(10_000) // 块间 10ms（VoiceInk 范式）
         }
     }
+
+    /// 向左扩选 n 个字素（Shift+←），用于选中此前注入的 provisional 文本以便替换。
+    public static func selectLeft(graphemes n: Int, toPid pid: pid_t) {
+        guard hasAccessibilityPermission, n > 0 else { return }
+        let source = CGEventSource(stateID: .combinedSessionState)
+        for _ in 0..<n {
+            guard let down = CGEvent(keyboardEventSource: source, virtualKey: 123, keyDown: true),
+                  let up = CGEvent(keyboardEventSource: source, virtualKey: 123, keyDown: false) else { continue }
+            down.flags = .maskShift
+            up.flags = .maskShift
+            down.postToPid(pid)
+            up.postToPid(pid)
+            usleep(2_000)
+        }
+    }
+
+    /// 实时流式落字：选中上一段 provisional 并以新文本替换（识别渐进修正）。
+    public static func replaceProvisional(_ new: String, previous: String, toPid pid: pid_t) {
+        guard hasAccessibilityPermission else { return }
+        if !previous.isEmpty {
+            selectLeft(graphemes: previous.count, toPid: pid)
+        }
+        if !new.isEmpty {
+            type(text: new, toPid: pid)
+        }
+    }
 }
